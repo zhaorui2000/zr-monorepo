@@ -1,0 +1,1230 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Anki 制卡工具</title>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
+<style>
+  :root {
+    --bg: #1a1d24;
+    --panel: #242831;
+    --panel-2: #2c313c;
+    --border: #3a4050;
+    --text: #e4e7ec;
+    --muted: #8b949e;
+    --accent: #58a6ff;
+    --accent-dim: #2f5b8e;
+    --ok: #3fb950;
+    --err: #f85149;
+    --warn: #d29922;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    padding: 24px;
+    line-height: 1.5;
+  }
+  h1 { margin: 0 0 4px; font-size: 22px; }
+  .sub { color: var(--muted); font-size: 13px; margin-bottom: 20px; }
+  .grid {
+    display: grid;
+    grid-template-columns: 320px 1fr;
+    gap: 20px;
+    align-items: start;
+  }
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 18px;
+  }
+  .panel h2 {
+    font-size: 14px;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--muted);
+    margin: 0 0 14px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--border);
+  }
+  label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 6px; }
+  input[type="text"], input[type="number"], select, textarea {
+    width: 100%;
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    border-radius: 6px;
+    padding: 8px 10px;
+    font-size: 13px;
+    font-family: inherit;
+  }
+  textarea { min-height: 80px; resize: vertical; font-family: ui-monospace, Menlo, monospace; }
+  button {
+    background: var(--accent);
+    color: #fff;
+    border: none;
+    border-radius: 6px;
+    padding: 9px 14px;
+    font-size: 13px;
+    cursor: pointer;
+    font-weight: 500;
+    transition: filter .12s;
+  }
+  button:hover { filter: brightness(1.1); }
+  button:disabled { opacity: .4; cursor: not-allowed; }
+  button.ghost {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--text);
+  }
+  button.ok { background: var(--ok); }
+  button.err { background: var(--err); }
+  .row { display: flex; gap: 8px; }
+  .row > * { flex: 1; }
+  .row > .auto { flex: none; }
+  .stat { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
+  .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+  .dot.green { background: var(--ok); }
+  .dot.red { background: var(--err); }
+  .dot.yellow { background: var(--warn); }
+  .dropzone {
+    border: 2px dashed var(--border);
+    border-radius: 8px;
+    padding: 28px;
+    text-align: center;
+    color: var(--muted);
+    cursor: pointer;
+    transition: all .15s;
+    background: var(--panel-2);
+  }
+  .dropzone.drag {
+    border-color: var(--accent);
+    background: var(--accent-dim);
+    color: var(--text);
+  }
+  .dropzone small { display: block; margin-top: 4px; font-size: 11px; opacity: .7; }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12px;
+    background: var(--panel-2);
+    border-radius: 6px;
+    overflow: hidden;
+  }
+  th, td {
+    border: 1px solid var(--border);
+    padding: 6px 8px;
+    text-align: left;
+    max-width: 260px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  th {
+    background: var(--panel);
+    color: var(--muted);
+    font-weight: 500;
+    position: sticky;
+    top: 0;
+    z-index: 1;
+  }
+  .tbl-wrap {
+    max-height: 340px;
+    overflow: auto;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+  }
+  .log {
+    background: #0d1117;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 10px 12px;
+    font-family: ui-monospace, Menlo, monospace;
+    font-size: 12px;
+    max-height: 220px;
+    overflow: auto;
+    white-space: pre-wrap;
+    word-break: break-all;
+  }
+  .log .ok { color: var(--ok); }
+  .log .err { color: var(--err); }
+  .log .warn { color: var(--warn); }
+  .log .info { color: var(--muted); }
+  .mode-badge {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 10px;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: .05em;
+  }
+  .mode-badge.online { background: var(--ok); color: #0d1117; }
+  .mode-badge.offline { background: var(--warn); color: #0d1117; }
+  .section-title {
+    display: flex; justify-content: space-between; align-items: center;
+    margin: 18px 0 10px; font-size: 13px; color: var(--muted);
+  }
+  .hint { font-size: 12px; color: var(--muted); line-height: 1.6; }
+  .hint code {
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    padding: 1px 5px;
+    border-radius: 3px;
+    font-size: 11px;
+  }
+  .tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--border); margin-bottom: 14px; }
+  .tab {
+    padding: 8px 14px;
+    font-size: 13px;
+    color: var(--muted);
+    cursor: pointer;
+    border-bottom: 2px solid transparent;
+  }
+  .tab.active { color: var(--text); border-color: var(--accent); }
+  .collapsible { display: none; }
+  .collapsible.active { display: block; }
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .spacer { height: 10px; }
+  .field-chip {
+    display: inline-flex; align-items: center; gap: 4px;
+    background: var(--panel-2); border: 1px solid var(--border);
+    border-radius: 12px; padding: 2px 8px; margin: 2px; font-size: 11px;
+  }
+  .field-chip .x {
+    color: var(--err); cursor: pointer; font-weight: bold;
+  }
+  @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+
+<h1>🃏 Anki 制卡工具</h1>
+<div class="sub">Excel 批量导入 → Anki 卡片，支持在线直写（AnkiConnect）和离线导出两种模式</div>
+
+<div class="grid">
+
+  <!-- ===== 左侧：配置面板 ===== -->
+  <div>
+    <div class="panel">
+      <h2>① 连接 & 模式</h2>
+
+      <div class="row">
+        <input type="text" id="ankiUrl" placeholder="http://localhost:8765" value="http://localhost:8765">
+        <button class="ghost auto" onclick="testConn()">检测</button>
+      </div>
+      <div class="spacer"></div>
+      <div>
+        <span id="modeBadge" class="mode-badge offline">离线模式</span>
+        <span id="modeDesc" class="hint" style="margin-left:8px;">未检测到 AnkiConnect</span>
+      </div>
+      <div id="offlineHint" class="hint" style="margin-top:10px;">
+        💡 装 AnkiConnect 后可直接写入 Anki，不用手动导入。<br>
+        安装：Anki → 工具 → 插件 → 获取插件 → 代码 <code>2055438279</code> → 重启
+      </div>
+    </div>
+
+    <div class="panel" style="margin-top:16px;">
+      <h2>② 选择模型 & 牌组</h2>
+
+      <div id="onlineCfg">
+        <div class="row">
+          <button id="scanBtn" class="ghost" onclick="scanAnki()">🔍 扫描我的 Anki</button>
+        </div>
+        <div class="spacer"></div>
+        <div id="afterScan" style="display:none;">
+          <label>卡片模型（Model）</label>
+          <select id="modelSel" onchange="onModelChange()"></select>
+          <div id="modelFields" class="hint" style="margin:6px 0;"></div>
+          <div class="spacer"></div>
+          <label>默认牌组（Deck）
+            <button class="ghost auto" style="float:right; padding:2px 8px; font-size:11px;" onclick="scanAnki()">刷新</button>
+          </label>
+          <select id="deckSel"></select>
+          <div class="hint" style="margin-top:6px;">
+            ✅ 每行 Excel 也可以放一个 <code>牌组</code> 列，会覆盖这里的默认值
+          </div>
+        </div>
+      </div>
+
+      <div id="offlineCfg">
+        <div class="tabs">
+          <div class="tab active" data-tab="manual" onclick="switchTab('manual')">手动填字段</div>
+          <div class="tab" data-tab="import" onclick="switchTab('import')">从 Anki 导出导入</div>
+        </div>
+        <div id="tab-manual" class="collapsible active">
+          <label>卡片模型名（可选，新建模型用）</label>
+          <input type="text" id="offModel" placeholder="我的自定义模型">
+          <div class="spacer"></div>
+          <label>字段名（每行一个，顺序即 Excel 列顺序）</label>
+          <textarea id="offFields" placeholder="正面
+背面
+例句"></textarea>
+          <div class="spacer"></div>
+          <label>默认牌组</label>
+          <input type="text" id="offDeck" placeholder="默认牌组名">
+        </div>
+        <div id="tab-import" class="collapsible">
+          <div class="hint" style="margin-bottom:10px;">
+            1. 在 Anki 里选一个牌组 → 浏览<br>
+            2. 菜单 编辑 → 选择全部<br>
+            3. 文件 → 导出 → 选 Anki 卡片集合(.apkg)<br>
+            4. 拖到下面
+          </div>
+          <input type="file" id="apkgFile" accept=".apkg" onchange="loadApkgModel(this)">
+        </div>
+      </div>
+    </div>
+
+    <div class="panel" style="margin-top:16px;">
+      <h2>③ 附件字段标记</h2>
+      <div class="hint" style="margin-bottom:8px;">
+        下面这些字段里放的是本地文件路径（图片/音频），工具会自动拷贝并改写引用。<br>
+        常见扩展名：<code>.jpg .png .gif .webp</code> 和 <code>.mp3 .wav .ogg .m4a</code>
+      </div>
+      <div id="mediaFieldsList" style="margin-bottom:8px;">
+        <span class="hint">先选择模型才能看到字段</span>
+      </div>
+      <div class="hint" id="mediaHint"></div>
+    </div>
+
+  </div>
+
+  <!-- ===== 右侧：主操作区 ===== -->
+  <div>
+    <div class="panel">
+      <h2>④ 准备 Excel</h2>
+
+      <div class="row">
+        <button onclick="downloadTemplate()" id="tplBtn">⬇ 下载 Excel 模板</button>
+        <button class="ghost" onclick="downloadJsonlTemplate()">下载 JSONL 模板</button>
+        <button class="ghost" onclick="downloadCsvTemplate()">CSV</button>
+      </div>
+
+      <div class="spacer"></div>
+
+      <div class="dropzone" id="dropzone">
+        <div><strong>⬆ 拖 文件到这里</strong></div>
+        <small>支持 .xlsx .xls .csv .jsonl .json，也可以点选</small>
+        <input type="file" id="fileInput" accept=".xlsx,.xls,.csv,.jsonl,.json" style="display:none" onchange="handleFile(this.files[0])">
+      </div>
+      <input type="text" id="fileName" readonly style="margin-top:8px; font-size:12px; background: var(--panel-2);">
+
+      <div class="spacer"></div>
+      <button class="ghost" onclick="togglePaste()">📋 直接粘贴 JSONL 文本</button>
+      <div id="pastePanel" class="collapsible" style="margin-top:8px;">
+        <div class="hint" style="margin-bottom:6px;">
+          每行一个 JSON 对象，字段名要和模型字段一致。JSONL 模板里有完整说明。
+          <span style="float:right;"><button class="ghost" style="padding:2px 8px;font-size:11px;" onclick="document.getElementById('pasteText').value=''">清空</button></span>
+        </div>
+        <textarea id="pasteText" placeholder='{"题目":"...","答案":"B","解析":"..."}&#10;{"题目":"...","答案":"C","解析":"..."}' style="font-family:ui-monospace,Menlo,monospace;font-size:12px;min-height:160px;"></textarea>
+        <div class="row" style="margin-top:8px;">
+          <button onclick="parsePastedJsonl()">✓ 解析并预览</button>
+          <button class="ghost" onclick="autoFillPasteExample()">填一条示例</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel" style="margin-top:16px;">
+      <h2>⑤ 预览 & 导入</h2>
+      <div id="previewArea">
+        <div class="hint" style="text-align:center; padding:40px 0;">还没有数据，请先拖入 Excel</div>
+      </div>
+    </div>
+
+    <div class="panel" style="margin-top:16px;">
+      <h2>⑥ 执行</h2>
+      <div class="row">
+        <button id="runBtn" onclick="run()" disabled>▶ 开始写入 Anki</button>
+        <button id="exportBtn" class="ghost" onclick="exportOffline()" disabled>📦 离线导出 (txt + media zip)</button>
+      </div>
+      <div class="spacer"></div>
+      <div id="resultLog" class="log">等待执行...</div>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ============================================================
+   全局状态
+   ============================================================ */
+const state = {
+  online: false,
+  ankiUrl: 'http://localhost:8765',
+  models: [],       // [{name, id, fields:[{name, ord}]}]
+  decks: [],        // [name]
+  selModel: null,
+  selDeck: null,
+  fields: [],       // 当前模型字段名数组
+  mediaFields: new Set(),  // 标记为附件字段的 field name
+  rows: [],         // 解析后的 Excel 行（array of {fieldName: value}）
+  fileName: '',
+};
+
+/* ============================================================
+   AnkiConnect 封装
+   ============================================================ */
+async function ankiInvoke(action, params = {}) {
+  const body = { action, version: 6, params };
+  const r = await fetch(state.ankiUrl, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  if (!r.ok) throw new Error(`HTTP ${r.status}`);
+  const data = await r.json();
+  if (data.error !== null) throw new Error(data.error);
+  return data.result;
+}
+
+async function testConn() {
+  state.ankiUrl = document.getElementById('ankiUrl').value.trim() || 'http://localhost:8765';
+  try {
+    const v = await ankiInvoke('version');
+    state.online = true;
+    document.getElementById('modeBadge').className = 'mode-badge online';
+    document.getElementById('modeBadge').textContent = `在线 v${v}`;
+    document.getElementById('modeDesc').textContent = '已连接到 AnkiConnect';
+    document.getElementById('offlineHint').style.display = 'none';
+    await scanAnki();
+    log(`✅ AnkiConnect 连接成功，版本 ${v}`, 'ok');
+  } catch (e) {
+    state.online = false;
+    document.getElementById('modeBadge').className = 'mode-badge offline';
+    document.getElementById('modeBadge').textContent = '离线模式';
+    document.getElementById('modeDesc').textContent = '未检测到 AnkiConnect';
+    document.getElementById('offlineHint').style.display = 'block';
+    log(`⚠ 连接失败：${e.message}`, 'warn');
+  }
+  updateMediaFieldsUI();
+  updateRunBtn();
+}
+
+async function scanAnki() {
+  try {
+    const [modelsRes, decksRes] = await Promise.all([
+      ankiInvoke('modelNames'),
+      ankiInvoke('deckNames'),
+    ]);
+    // 获取每个模型的字段
+    const models = [];
+    for (const m of modelsRes) {
+      const fields = await ankiInvoke('modelFieldNames', { modelName: m });
+      models.push({ name: m, fields });
+    }
+    state.models = models;
+    state.decks = decksRes;
+
+    // 填充下拉
+    const ms = document.getElementById('modelSel');
+    ms.innerHTML = models.map(m => `<option>${escapeHtml(m.name)}</option>`).join('');
+    const ds = document.getElementById('deckSel');
+    ds.innerHTML = decksRes.map(d => `<option>${escapeHtml(d)}</option>`).join('');
+
+    document.getElementById('afterScan').style.display = 'block';
+    if (state.selModel) {
+      ms.value = state.selModel;
+      onModelChange();
+    } else if (models.length > 0) {
+      onModelChange();
+    }
+    log(`📋 扫描到 ${models.length} 个模型，${decksRes.length} 个牌组`, 'info');
+  } catch (e) {
+    log(`❌ 扫描失败：${e.message}`, 'err');
+  }
+}
+
+function onModelChange() {
+  const name = document.getElementById('modelSel').value;
+  state.selModel = name;
+  const m = state.models.find(x => x.name === name);
+  if (!m) return;
+  state.fields = [...m.fields];
+  document.getElementById('modelFields').innerHTML =
+    `字段：${m.fields.map(f => `<code>${escapeHtml(f)}</code>`).join(' · ')}`;
+  // 清掉不存在的 mediaFields
+  for (const mf of [...state.mediaFields]) {
+    if (!state.fields.includes(mf)) state.mediaFields.delete(mf);
+  }
+  // 重置行
+  state.rows = [];
+  updateMediaFieldsUI();
+  renderPreview();
+  updateRunBtn();
+}
+
+/* ============================================================
+   离线面板切换
+   ============================================================ */
+function switchTab(name) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.tab === name));
+  document.querySelectorAll('.collapsible').forEach(c => c.classList.remove('active'));
+  document.getElementById('tab-' + name).classList.add('active');
+}
+
+function loadApkgModel(input) {
+  // 解析 apkg 过于复杂，暂不实现；让用户手动填
+  alert('此功能暂未实现，建议用"手动填字段"标签页；或先在 Anki 里装 AnkiConnect 再用在线模式自动扫描。');
+  input.value = '';
+}
+
+function applyOfflineCfg() {
+  const fldTxt = document.getElementById('offFields').value.trim();
+  if (!fldTxt) { state.fields = []; return; }
+  state.fields = fldTxt.split('\n').map(s => s.trim()).filter(Boolean);
+  state.selModel = document.getElementById('offModel').value.trim() || 'Generic';
+  state.selDeck = document.getElementById('offDeck').value.trim() || 'Default';
+  // 清 mediaFields 中已删除的
+  for (const mf of [...state.mediaFields]) {
+    if (!state.fields.includes(mf)) state.mediaFields.delete(mf);
+  }
+  state.rows = [];
+  updateMediaFieldsUI();
+  renderPreview();
+  updateRunBtn();
+}
+
+/* ============================================================
+   媒体字段 UI
+   ============================================================ */
+function updateMediaFieldsUI() {
+  const list = document.getElementById('mediaFieldsList');
+  if (!state.fields.length) {
+    list.innerHTML = '<span class="hint">先选择模型才能看到字段</span>';
+    return;
+  }
+  const labels = state.fields.map(f => {
+    const on = state.mediaFields.has(f);
+    return `<label class="field-chip">
+      <input type="checkbox" ${on ? 'checked' : ''} onchange="toggleMediaField('${escapeAttr(f)}', this.checked)">
+      ${escapeHtml(f)}
+    </label>`;
+  }).join('');
+  list.innerHTML = labels;
+
+  // 给非附件字段写个提示
+  const hint = state.mediaFields.size === 0
+    ? '当前没有标记任何附件字段。如果某一列放的是本地图片/音频路径，请勾选。'
+    : `已标记 ${state.mediaFields.size} 个附件字段：${[...state.mediaFields].join(', ')}`;
+  document.getElementById('mediaHint').textContent = hint;
+}
+
+function toggleMediaField(name, on) {
+  if (on) state.mediaFields.add(name);
+  else state.mediaFields.delete(name);
+}
+
+/* ============================================================
+   Excel 模板下载
+   ============================================================ */
+async function downloadTemplate() {
+  if (state.online) {
+    if (!state.fields.length) { alert('请先选择模型'); return; }
+  } else {
+    applyOfflineCfg();
+    if (!state.fields.length) { alert('请先填写字段名'); return; }
+  }
+
+  const headers = [...state.fields];
+  if (state.online) {
+    if (!headers.includes('牌组')) headers.push('牌组');
+  }
+
+  const FONT = '霞鹜文楷等宽 GB';
+
+  // ── 建工作簿 ──
+  const wb = new ExcelJS.Workbook();
+  const ws = wb.addWorksheet('Cards');
+
+  // 列定义（每列宽 34 字符）
+  ws.columns = headers.map(h => ({ header: h, key: h, width: 34 }));
+
+  // ── 表头行样式 ──
+  const headerRow = ws.getRow(1);
+  headerRow.height = 44;
+  headerRow.font = { name: FONT, size: 20, bold: true, color: { argb: 'FFFFFFFF' } };
+  headerRow.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF4472C4' } };
+  headerRow.alignment = { vertical: 'middle', horizontal: 'center' };
+  const thickBorder = { top: { style: 'medium' }, bottom: { style: 'medium' }, left: { style: 'thin' }, right: { style: 'thin' } };
+  headerRow.eachCell(cell => { cell.border = thickBorder; });
+  ws.getCell(ws.columns.length + 1, 1); // 确保表头样式到最后一列
+
+  // ── 数据区（100 行预留）样式 ──
+  const THIN_BORDER = {
+    top:    { style: 'thin', color: { argb: 'FFC8C8C8' } },
+    bottom: { style: 'thin', color: { argb: 'FFC8C8C8' } },
+    left:   { style: 'thin', color: { argb: 'FFC8C8C8' } },
+    right:  { style: 'thin', color: { argb: 'FFC8C8C8' } },
+  };
+  for (let i = 2; i <= 101; i++) {
+    const row = ws.getRow(i);
+    row.height = 30;
+    row.font = { name: FONT, size: 14 };
+    row.alignment = { vertical: 'middle', wrapText: true };
+    row.eachCell({ includeEmpty: true }, cell => { cell.border = THIN_BORDER; });
+  }
+
+  // ── 最后一行底部加粗边框 ──
+  const lastRow = ws.getRow(101);
+  lastRow.eachCell(cell => { cell.border.bottom = { style: 'medium' }; });
+
+  // ── 牌组列下拉选 ──
+  const deckIdx = headers.indexOf('牌组');
+  if (deckIdx >= 0) {
+    const colLetter = ws.getColumn(deckIdx + 1).letter;
+    if (state.decks.length > 0) {
+      // 在线模式：用扫描到的真实牌组
+      const list = `"${state.decks.join(',')}"`;
+      for (let i = 2; i <= 101; i++) {
+        ws.getCell(`${colLetter}${i}`).dataValidation = {
+          type: 'list',
+          allowBlank: true,
+          formulae: [list],
+          showInputMessage: true,
+          promptTitle: '选择牌组',
+          prompt: '点击下拉箭头选择；也可直接输入新牌组名',
+        };
+      }
+      log(`🎯 牌组列已加入 ${state.decks.length} 个选项的下拉选`, 'ok');
+    } else {
+      log('ℹ 离线模式未扫描牌组，牌组列无下拉，请手动填写', 'info');
+    }
+  }
+
+  // ── 冻结首行 ──
+  ws.views = [{ state: 'frozen', ySplit: 1, activeCell: 'A2' }];
+
+  // ── 下载 ──
+  const fname = `${sanitize(state.selModel || 'anki')}-template.xlsx`;
+  const buf = await wb.xlsx.writeBuffer();
+  const blob = new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+  downloadBlob(blob, fname);
+  log(`⬇ 已下载模板：${fname}`, 'ok');
+}
+
+function downloadCsvTemplate() {
+  if (state.online) {
+    if (!state.fields.length) { alert('请先选择模型'); return; }
+  } else {
+    applyOfflineCfg();
+    if (!state.fields.length) { alert('请先填写字段名'); return; }
+  }
+  const headers = [...state.fields];
+  if (state.online && !headers.includes('牌组')) headers.push('牌组');
+  const csv = headers.join(',') + '\n';
+  downloadBlob(new Blob([csv], { type: 'text/csv;charset=utf-8' }), `${sanitize(state.selModel || 'anki')}-template.csv`);
+  log(`⬇ 已下载 CSV 模板`, 'ok');
+}
+
+function downloadJsonlTemplate() {
+  if (state.online) {
+    if (!state.fields.length) { alert('请先选择模型'); return; }
+  } else {
+    applyOfflineCfg();
+    if (!state.fields.length) { alert('请先填写字段名'); return; }
+  }
+
+  const allKeys = [...state.fields];
+  const hasDeck = allKeys.includes('牌组');
+  if (!hasDeck) allKeys.push('牌组');
+
+  // 两条示例数据
+  const makeRow = (idx) => {
+    const obj = {};
+    for (const f of state.fields) obj[f] = `示例${idx}·${f}的内容`;
+    obj['牌组'] = state.selDeck || '我的牌组';
+    return obj;
+  };
+  const lines = [makeRow(1), makeRow(2)];
+  const content = lines.map(l => JSON.stringify(l, null, 0)).join('\n');
+
+  const fname = `${sanitize(state.selModel || 'anki')}-template.jsonl`;
+  downloadBlob(new Blob([content], { type: 'application/json' }), fname);
+
+  // 在日志区输出完整说明
+  log(`⬇ 已下载 JSONL 模板：${fname}`, 'ok');
+  log(`
+═══ JSONL 格式说明 ═══
+✓ 每行一个完整 JSON 对象（不是数组，不要用逗号分隔多行）
+✓ 字段名必须和下方完全一致（大小写敏感）
+✓ 换行用 \\n（JSON 字符串里的转义）
+✓ 支持 Markdown 原样写入，进 Anki 后就是纯文本
+✓ 牌组字段可选，值用 :: 分隔父子，比如 刷题本::刑法
+
+当前模型「${state.selModel}」的字段：
+${state.fields.map((f, i) => `  ${i+1}. ${f}`).join('\n')}
+${hasDeck ? '  * 牌组（可选，每行可覆盖默认牌组）' : ''}
+
+示例结构：
+${Object.keys(lines[0]).map(k => `  "${k}": "${k==='牌组' ? '父牌组::子牌组' : '...内容...'}"`).join(',\n')}
+`, 'info');
+}
+
+/* ============================================================
+   Excel 解析 & 拖放
+   ============================================================ */
+const dz = document.getElementById('dropzone');
+dz.addEventListener('click', () => document.getElementById('fileInput').click());
+['dragenter', 'dragover'].forEach(ev =>
+  dz.addEventListener(ev, e => { e.preventDefault(); dz.classList.add('drag'); })
+);
+['dragleave', 'drop'].forEach(ev =>
+  dz.addEventListener(ev, e => { e.preventDefault(); dz.classList.remove('drag'); })
+);
+dz.addEventListener('drop', e => {
+  const f = e.dataTransfer.files[0];
+  if (f) handleFile(f);
+});
+
+function handleFile(file) {
+  state.fileName = file.name;
+  document.getElementById('fileName').value = file.name;
+  const ext = (file.name.split('.').pop() || '').toLowerCase();
+  const isJsonl = ext === 'jsonl' || ext === 'json';
+
+  if (isJsonl) {
+    // ── JSONL 解析 ──
+    const reader = new FileReader();
+    reader.onload = e => {
+      try {
+        const rows = parseJsonlContent(e.target.result);
+        if (!rows.length) { log('❌ JSONL 为空', 'err'); return; }
+        state.rows = rows;
+        // 检查字段名和当前模型是否对齐
+        const allKeys = [...new Set(rows.flatMap(r => Object.keys(r)))];
+        if (state.fields.length) {
+          const matched = state.fields.filter(f => allKeys.includes(f));
+          const missing = state.fields.filter(f => !allKeys.includes(f));
+          const extra = allKeys.filter(k => !state.fields.includes(k) && k !== '牌组');
+          log(`✅ 解析到 ${rows.length} 条 JSONL 记录`, 'ok');
+          if (matched.length === state.fields.length) {
+            log(`✓ 字段名全部对齐（${matched.length}/${state.fields.length}）`, 'ok');
+          } else {
+            log(`⚠ 字段对齐：匹配 ${matched.length}/${state.fields.length}，`, 'warn');
+            if (missing.length) log(`  模型有但 JSONL 缺的字段：${missing.join(', ')}`, 'warn');
+            if (extra.length) log(`  JSONL 有但模型没有的字段（会被忽略）：${extra.join(', ')}`, 'warn');
+          }
+        } else {
+          log(`✅ 解析到 ${rows.length} 条 JSONL 记录（未选模型，暂不校验字段）`, 'ok');
+        }
+        renderPreview();
+        updateRunBtn();
+      } catch (err) {
+        log(`❌ JSONL 解析失败：${err.message}`, 'err');
+      }
+    };
+    reader.readAsText(file, 'utf-8');
+    return;
+  }
+
+  // ── Excel / CSV 解析（原有逻辑不变）──
+  const reader = new FileReader();
+  reader.onload = e => {
+    try {
+      const data = new Uint8Array(e.target.result);
+      const wb = XLSX.read(data, { type: 'array' });
+      const ws = wb.Sheets[wb.SheetNames[0]];
+      const rows = XLSX.utils.sheet_to_json(ws, { defval: '' });
+      if (!rows.length) { log('❌ Excel 为空', 'err'); return; }
+      state.rows = rows.map(r => {
+        const obj = {};
+        for (const k of Object.keys(r)) obj[k.trim()] = r[k];
+        return obj;
+      });
+      log(`✅ 解析到 ${state.rows.length} 行`, 'ok');
+      renderPreview();
+      updateRunBtn();
+    } catch (err) {
+      log(`❌ 解析失败：${err.message}`, 'err');
+    }
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+function parseJsonlContent(text) {
+  const lines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+  if (!lines.length) return [];
+
+  // 先尝试按 JSON 数组解析（有的用户习惯写成数组）
+  const firstNonComment = lines.find(l => !l.startsWith('//') && !l.startsWith('#')) || '';
+  if (firstNonComment.startsWith('[')) {
+    try {
+      const arr = JSON.parse(text);
+      if (Array.isArray(arr)) return arr.map(obj => {
+        const o = {};
+        for (const k of Object.keys(obj)) o[k.trim()] = String(obj[k] ?? '');
+        return o;
+      });
+    } catch { /* fall through */ }
+  }
+
+  // JSONL：每行一个 JSON 对象
+  const rows = [];
+  const errors = [];
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    // 跳过注释行
+    if (line.startsWith('//') || line.startsWith('#')) continue;
+    try {
+      const obj = JSON.parse(line);
+      if (typeof obj !== 'object' || Array.isArray(obj)) {
+        errors.push(`第${i+1}行不是 JSON 对象`);
+        continue;
+      }
+      const o = {};
+      for (const k of Object.keys(obj)) {
+        let v = obj[k];
+        if (v === null || v === undefined) v = '';
+        else if (typeof v !== 'string') v = String(v);
+        o[k.trim()] = v;
+      }
+      rows.push(o);
+    } catch (err) {
+      errors.push(`第${i+1}行解析失败：${err.message}（${line.slice(0, 40)}...）`);
+    }
+  }
+  if (errors.length) {
+    log(`⚠ ${errors.length} 行解析失败：`, 'warn');
+    errors.slice(0, 5).forEach(e => log(`  ${e}`, 'warn'));
+    if (errors.length > 5) log(`  ...还有 ${errors.length - 5} 条`, 'warn');
+  }
+  return rows;
+}
+
+/* ============================================================
+   预览
+   ============================================================ */
+function togglePaste() {
+  const el = document.getElementById('pastePanel');
+  el.classList.toggle('active');
+  if (el.classList.contains('active')) {
+    setTimeout(() => document.getElementById('pasteText').focus(), 50);
+  }
+}
+
+function parsePastedJsonl() {
+  const text = document.getElementById('pasteText').value;
+  if (!text.trim()) { alert('粘贴框是空的'); return; }
+
+  // 粘贴来源，更新 fileName 显示
+  state.fileName = '[剪贴板粘贴]';
+  document.getElementById('fileName').value = state.fileName;
+
+  const rows = parseJsonlContent(text);
+  if (!rows.length) { log('❌ 粘贴内容为空或全部解析失败', 'err'); return; }
+  state.rows = rows;
+
+  // 字段对齐检查
+  const allKeys = [...new Set(rows.flatMap(r => Object.keys(r)))];
+  if (state.fields.length) {
+    const matched = state.fields.filter(f => allKeys.includes(f));
+    const missing = state.fields.filter(f => !allKeys.includes(f));
+    const extra = allKeys.filter(k => !state.fields.includes(k) && k !== '牌组');
+    log(`✅ 解析到 ${rows.length} 条 JSONL 记录（剪贴板）`, 'ok');
+    if (matched.length === state.fields.length) {
+      log(`✓ 字段名全部对齐（${matched.length}/${state.fields.length}）`, 'ok');
+    } else {
+      log(`⚠ 字段对齐：匹配 ${matched.length}/${state.fields.length}`, 'warn');
+      if (missing.length) log(`  模型有但 JSONL 缺的字段：${missing.join(', ')}`, 'warn');
+      if (extra.length) log(`  JSONL 有但模型没有的字段（会被忽略）：${extra.join(', ')}`, 'warn');
+    }
+  } else {
+    log(`✅ 解析到 ${rows.length} 条 JSONL 记录（未选模型，暂不校验字段）`, 'ok');
+  }
+  renderPreview();
+  updateRunBtn();
+}
+
+function autoFillPasteExample() {
+  const sample =
+`{"题目":"【单选】关于行政处罚的说法，正确的是（ ）","答案":"B","解析":"### 答案速览\\nB。考点＝行政处罚设定权限。\\n\\n### 逐项拆解\\n- A. ❌ 坑在...\\n- B. ✅ ..."}
+{"题目":"另一条示例题","答案":"C","解析":"简单解析内容"}`;
+  document.getElementById('pasteText').value = sample;
+}
+
+/* ============================================================
+   预览
+   ============================================================ */
+function renderPreview() {
+  const area = document.getElementById('previewArea');
+  if (!state.rows.length) {
+    area.innerHTML = '<div class="hint" style="text-align:center; padding:40px 0;">还没有数据，请先拖入 Excel</div>';
+    return;
+  }
+  // 用第一个行的 key 做表头
+  const headers = Object.keys(state.rows[0]);
+  const head = '<tr>' + headers.map(h => `<th>${escapeHtml(h)}</th>`).join('') + '</tr>';
+  const body = state.rows.slice(0, 200).map(r =>
+    '<tr>' + headers.map(h => `<td title="${escapeAttr(String(r[h]||''))}">${escapeHtml(String(r[h]||'')).replace(/\n/g,'⏎')}</td>`).join('') + '</tr>'
+  ).join('');
+  const foot = state.rows.length > 200
+    ? `<div class="hint" style="margin-top:6px;">只显示前 200 行，共 ${state.rows.length} 行</div>`
+    : `<div class="hint" style="margin-top:6px;">共 ${state.rows.length} 行</div>`;
+  area.innerHTML = `<div class="tbl-wrap"><table><thead>${head}</thead><tbody>${body}</tbody></table></div>${foot}`;
+}
+
+/* ============================================================
+   附件处理
+   ============================================================ */
+async function resolveMediaItem(path) {
+  // 给定路径，返回 { filename, data: base64withoutPrefix, type } 或 null
+  // path 可能是：
+  //   1) /Users/xx/pic.jpg   直接路径
+  //   2) file:///Users/xx/pic.jpg
+  //   3) C:\Users\xx\pic.jpg  Windows 风格
+  //   4) 已经是 Anki 引用（[sound:xxx] 或 <img src="xxx">），返回 null 跳过
+  if (!path) return null;
+  const s = String(path).trim();
+  if (!s) return null;
+  // 已经是 Anki 引用
+  if (/^\[sound:.*\]$/.test(s)) return null;
+  if (/^<img\s/i.test(s)) return null;
+  // file://
+  let p = s.replace(/^file:\/\//, '');
+  // 去掉开头的 / (file:///...)
+  // Windows 路径：C:\foo → 保留原样
+  // 浏览器无法从本地文件系统读任意路径，只能读用户选过的
+  // 所以这里我们只能：提示用户，或让用户用另一种方式
+  
+  // 但 File API 也不能读绝对路径，必须是用户拖拽的文件
+  // 思路变一下：让用户单独拖放一个文件夹，或者每行用特殊格式
+  
+  // 简化方案：字段写"文件名"（不带路径），媒体文件统一让用户拖到一个上传区
+  // 但这里为了流程简单，暂时做成：
+  // 字段值 = 路径 时，因为浏览器无法读本地路径，我们只能给 offline 模式下
+  // 拷贝媒体（通过 File API 让用户选文件/文件夹），online 模式下通过 anki 的 import
+  // 
+  // 实际最佳方案：给一个"附加媒体"按钮，打开一个 file input(multiple)，
+  // 用户选的文件列表做成 dict {basename: File}，excel 里只写 basename
+  // 然后 online 时 storeMediaFile，offline 时 zip 进去
+  
+  return null; // 占位，下面重写一套
+}
+
+/* ============================================================
+   媒体上传：让用户先选一批文件，Excel 里只写文件名
+   ============================================================ */
+const mediaLib = new Map(); // filename -> {file, base64}
+
+document.addEventListener('DOMContentLoaded', () => {
+  // 在 UI 里注入媒体上传区
+  setTimeout(() => {
+    const hint = document.getElementById('mediaHint');
+    const box = document.createElement('div');
+    box.style.cssText = 'margin-top:10px;';
+    box.innerHTML = `
+      <input type="file" id="mediaUpload" multiple accept="image/*,audio/*,.mp3,.wav,.ogg,.m4a,.jpg,.jpeg,.png,.gif,.webp" style="display:none">
+      <button class="ghost" onclick="document.getElementById('mediaUpload').click()">📁 上传媒体文件</button>
+      <span id="mediaCount" class="stat" style="margin-left:8px;">0 个</span>
+      <div id="mediaList" style="margin-top:6px;"></div>
+      <div class="hint" style="margin-top:4px;">
+        Excel 的附件字段里填 <code>文件名.jpg</code> 或 <code>文件夹/文件名.mp3</code> 的 basename 部分（不带路径）即可，工具自动匹配。
+      </div>
+    `;
+    hint.parentElement.insertBefore(box, hint.nextSibling);
+    document.getElementById('mediaUpload').addEventListener('change', onMediaUpload);
+  }, 50);
+});
+
+function onMediaUpload(e) {
+  const files = [...e.target.files];
+  for (const f of files) {
+    mediaLib.set(f.name, f);
+  }
+  renderMediaList();
+}
+
+function renderMediaList() {
+  const list = document.getElementById('mediaList');
+  document.getElementById('mediaCount').textContent = `${mediaLib.size} 个`;
+  if (!mediaLib.size) { list.innerHTML = ''; return; }
+  list.innerHTML = [...mediaLib.keys()].map(n => {
+    const f = mediaLib.get(n);
+    return `<div class="field-chip">
+      📄 ${escapeHtml(n)} <span class="x" onclick="removeMedia('${escapeAttr(n)}')">✕</span>
+    </div>`;
+  }).join('');
+}
+
+function removeMedia(name) {
+  mediaLib.delete(name);
+  renderMediaList();
+}
+
+async function getMediaBase64(filename) {
+  // filename 可能带子路径
+  const base = filename.split(/[\/\\]/).pop();
+  const f = mediaLib.get(base);
+  if (!f) return null;
+  return await fileToBase64(f);
+}
+
+function fileToBase64(file) {
+  return new Promise((res, rej) => {
+    const r = new FileReader();
+    r.onload = () => {
+      const s = r.result;
+      const comma = s.indexOf(',');
+      res(comma >= 0 ? s.slice(comma + 1) : s);
+    };
+    r.onerror = rej;
+    r.readAsDataURL(file);
+  });
+}
+
+function mediaRef(filename) {
+  // 判断是图片还是音频
+  const ext = filename.split('.').pop().toLowerCase();
+  const imgs = ['jpg','jpeg','png','gif','webp','bmp','svg'];
+  const auds = ['mp3','wav','ogg','m4a','flac','aac','wma'];
+  if (imgs.includes(ext)) return `<img src="${filename}">`;
+  if (auds.includes(ext)) return `[sound:${filename}]`;
+  // 默认按音频（Anki 里 sound 更通用）
+  return `[sound:${filename}]`;
+}
+
+/* ============================================================
+   执行：在线写入
+   ============================================================ */
+async function run() {
+  if (state.online) return runOnline();
+  return exportOffline();
+}
+
+async function runOnline() {
+  log('\n── 开始在线写入 ──', 'info');
+  applyOfflineCfgSilent(); // 离线的字段填法也要同步
+  if (!state.selModel) { alert('请选择模型'); return; }
+  if (!state.rows.length) { alert('请先拖入 Excel'); return; }
+
+  // 准备：检测 Excel 是否有"牌组"列、是否覆盖默认
+  const hasDeckCol = state.rows[0] && Object.keys(state.rows[0]).includes('牌组');
+  const defaultDeck = document.getElementById('deckSel').value;
+
+  let ok = 0, fail = 0, skipped = 0;
+  let idx = 0;
+  for (const row of state.rows) {
+    idx++;
+    try {
+      // 取字段值
+      const fields = {};
+      for (const f of state.fields) {
+        fields[f] = String(row[f] ?? '').trim();
+      }
+
+      // 附件处理：如果该字段是媒体字段且值不为空
+      const mediaToStore = []; // [{filename, data}]
+      for (const f of state.mediaFields) {
+        const v = (row[f] || '').trim();
+        if (!v) continue;
+        // v 可能是 "文件名.jpg" 或 "文件夹/文件名.jpg"
+        const base = v.split(/[\/\\]/).pop();
+        const b64 = await getMediaBase64(v);
+        if (!b64) {
+          log(`⚠ 第${idx}行 字段[${f}]的媒体 "${v}" 未找到，请先在媒体上传区添加该文件（只需要 basename），暂跳过`, 'warn');
+          // 仍然写，不阻塞整行；但不替换引用格式
+          continue;
+        }
+        mediaToStore.push({ filename: base, data: b64 });
+        fields[f] = mediaRef(base);
+      }
+
+      // 先 store 所有媒体
+      for (const m of mediaToStore) {
+        await ankiInvoke('storeMediaFile', { filename: m.filename, data: m.data });
+      }
+
+      // 选牌组：行指定 > 默认
+      const deck = hasDeckCol && row['牌组'] ? String(row['牌组']).trim() : defaultDeck;
+      if (!deck) { fail++; log(`❌ 第${idx}行：没有指定牌组`, 'err'); continue; }
+
+      const note = {
+        modelName: state.selModel,
+        deckName: deck,
+        fields,
+        options: { allowDuplicate: false, duplicateScope: 'deck' },
+      };
+
+      const r = await ankiInvoke('addNote', { note });
+      if (r === false) {
+        fail++;
+        log(`❌ 第${idx}行：Anki 返回 false（可能是重复卡）`, 'err');
+      } else {
+        ok++;
+      }
+    } catch (e) {
+      fail++;
+      log(`❌ 第${idx}行：${e.message}`, 'err');
+    }
+    // 进度
+    if (idx % 50 === 0) log(`… 已处理 ${idx} / ${state.rows.length}`, 'info');
+  }
+
+  log(`\n── 完成：成功 ${ok}，失败 ${fail}，跳过 ${skipped} ──`, fail ? 'err' : 'ok');
+}
+
+/* ============================================================
+   离线导出
+   ============================================================ */
+function exportOffline() {
+  applyOfflineCfg();
+  if (!state.fields.length) { alert('请先配置字段'); return; }
+  if (!state.rows.length) { alert('请先拖入 Excel'); return; }
+
+  // 我们要产出：
+  //  1) 一个 .txt（Anki 导入格式，UTF-8，tab 分隔）
+  //  2) 一个 media/ 子目录（JSZip 打在一起成 zip）
+  //  注意：离线模式要求用户把 media 目录里的文件手动拷到 Anki 的 collection.media
+  //        或在 Anki 里用"导入 media"功能
+
+  const txtLines = [];
+  txtLines.push(`#separator:tab`);
+  txtLines.push(`#html:true`);
+  txtLines.push(`#model:${state.selModel}`);
+  txtLines.push(`#notetype column:1`);   // 让每一行开头是模型名... 不如不用这个，用 Anki 默认行为
+  // 简化：每行 fields + deck
+  // Anki 导入格式可以在 tab 分隔的最后一列加 deck::subdeck 用 tab
+  // 但更稳的是每行列：模型名<TAB>牌组<TAB>字段1<TAB>字段2...
+  // 用 #columns 指令:  model<TAB>deck<TAB>fields...
+  // 我们就做：
+  txtLines.length = 0; // reset
+  txtLines.push(`#separator:tab`);
+  txtLines.push(`#html:true`);
+  txtLines.push(`#columns:model<tab>deck<tab>${state.fields.join('<tab>')}`);
+
+  // 对每行
+  const hasDeckCol = state.rows[0] && Object.keys(state.rows[0]).includes('牌组');
+  let mediaNeeded = false;
+
+  for (const row of state.rows) {
+    const fieldVals = state.fields.map(f => {
+      let v = String(row[f] ?? '').trim();
+      // 如果是媒体字段且有值
+      if (state.mediaFields.has(f) && v) {
+        const base = v.split(/[\/\\]/).pop();
+        v = mediaRef(base);
+        mediaNeeded = true;
+      }
+      // Anki 导入里 tab / 换行 / 引号 需要处理
+      return v.replace(/\t/g, ' ').replace(/\r?\n/g, '<br>');
+    });
+    const deck = (hasDeckCol && row['牌组'] ? String(row['牌组']).trim() : '') || state.selDeck;
+    const model = state.selModel;
+    txtLines.push([model, deck, ...fieldVals].join('\t'));
+  }
+
+  const txtContent = txtLines.join('\n');
+  const txtBlob = new Blob([txtContent], { type: 'text/plain;charset=utf-8' });
+
+  // 如果没有媒体依赖，直接下 txt
+  if (!mediaNeeded) {
+    downloadBlob(txtBlob, `${sanitize(state.selModel || 'anki')}-import.txt`);
+    log(`⬇ 已导出导入文件：${sanitize(state.selModel || 'anki')}-import.txt`, 'ok');
+    log(`导入方法：Anki → 文件 → 导入… → 选这个 txt → 模型选"${state.selModel}"`, 'info');
+    return;
+  }
+
+  // 有媒体，打 zip（需 JSZip）
+  log('📦 正在打包 txt + media 为 zip...', 'info');
+  downloadZipWithMedia(txtContent);
+}
+
+function downloadZipWithMedia(txtContent) {
+  // 动态加载 JSZip
+  const script = document.createElement('script');
+  script.src = 'https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js';
+  script.onload = () => {
+    const zip = new JSZip();
+    zip.file(`${sanitize(state.selModel || 'anki')}-import.txt`, txtContent);
+    const mediaFolder = zip.folder('media');
+    // 把 mediaLib 里用到的文件加进去
+    const neededBases = new Set();
+    for (const row of state.rows) {
+      for (const f of state.mediaFields) {
+        const v = String(row[f] ?? '').trim();
+        if (v) neededBases.add(v.split(/[\/\\]/).pop());
+      }
+    }
+    for (const base of neededBases) {
+      const f = mediaLib.get(base);
+      if (f) mediaFolder.file(base, f);
+    }
+    zip.generateAsync({ type: 'blob' }).then(blob => {
+      const fname = `${sanitize(state.selModel || 'anki')}-bundle.zip`;
+      downloadBlob(blob, fname);
+      log(`⬇ 已导出：${fname}`, 'ok');
+      log(`解压后：\n  1) media/ 目录里的文件 → 拷到 Anki collection.media\n     (Mac: ~/Library/Application Support/Anki2/<profile>/collection.media/)\n  2) import.txt → Anki → 文件 → 导入…`, 'info');
+    });
+  };
+  document.head.appendChild(script);
+}
+
+/* ============================================================
+   工具函数
+   ============================================================ */
+function applyOfflineCfgSilent() {
+  // 不弹警告地同步离线面板的值（在线模式时也让它生效，比如 model 名）
+  const fldTxt = document.getElementById('offFields')?.value.trim();
+  if (fldTxt && !state.online) {
+    state.fields = fldTxt.split('\n').map(s => s.trim()).filter(Boolean);
+  }
+}
+
+function updateRunBtn() {
+  const run = document.getElementById('runBtn');
+  const exp = document.getElementById('exportBtn');
+  const hasData = state.rows.length > 0;
+  const hasCfg = state.online
+    ? !!state.selModel
+    : state.fields.length > 0;
+  const ok = hasData && hasCfg;
+  run.disabled = !ok || !state.online;
+  exp.disabled = !ok;
+  run.textContent = state.online ? `▶ 写入 Anki (${state.rows.length} 行)` : '在线模式未连接';
+}
+
+function log(msg, cls = 'info') {
+  const el = document.getElementById('resultLog');
+  const span = document.createElement('span');
+  span.className = cls;
+  span.textContent = msg;
+  el.appendChild(span);
+  el.appendChild(document.createTextNode('\n'));
+  el.scrollTop = el.scrollHeight;
+}
+
+function downloadBlob(blob, name) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+function escapeAttr(s) { return escapeHtml(s).replace(/\n/g,' '); }
+function sanitize(s) { return String(s).replace(/[^\w\u4e00-\u9fa5-]+/g, '_').slice(0, 40); }
+
+// 页面加载后自动检测一次
+window.addEventListener('DOMContentLoaded', () => {
+  setTimeout(testConn, 200);
+  // 离线面板的变更也要反映到 state
+  ['offFields','offModel','offDeck'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.addEventListener('input', () => {
+      if (!state.online) { applyOfflineCfg(); }
+    });
+  });
+});
+</script>
+
+</body>
+</html>
