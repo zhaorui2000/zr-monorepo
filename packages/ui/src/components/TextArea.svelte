@@ -35,7 +35,7 @@
     {disabled}
     {placeholder}
     class={cn(textAreaVariants({ color, size, ghost }), "w-full")}
-    {value}
+    bind:value
     {...restProps}></textarea>
   {#if label}
     <div class="fieldset-label">{label}</div>

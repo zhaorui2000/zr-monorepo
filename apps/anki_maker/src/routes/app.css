@@ -1,0 +1,11 @@
+@import "tailwindcss";
+@import "@zr/ui/ui.css";
+@plugin "@iconify/tailwind4";
+
+/* 页面底色用柔和灰（近似 gray-100），避免大面积纯白刺眼；卡片为 base-100 稍亮一层 */
+html {
+  background-color: var(--color-base-200);
+}
+.card {
+  background-color: var(--color-base-100);
+}

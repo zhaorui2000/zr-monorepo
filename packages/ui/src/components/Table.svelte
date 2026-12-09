@@ -8,8 +8,8 @@
     tbody,
     size,
     zebra = false,
-    pinRows,
-    pinCols,
+    pinRows = false,
+    pinCols = false,
     className = "",
     ...restProps
   } = $props();

@@ -1,31 +1,34 @@
 #!/bin/bash
-# 一键启动本地 server，双击即可打开 Anki 制卡工具
-# 目的：避开部分浏览器对 file:// 的限制
+# 一键启动 Anki 制卡工具（SvelteKit 开发服务器），双击即可打开
 
-cd "$(dirname "$0")"
+cd "$(dirname "$0")/../.." || exit 1
 
-PORT=8766
-URL="http://localhost:${PORT}/anki-maker.html"
+if ! command -v pnpm >/dev/null 2>&1; then
+  echo "❌ 没找到 pnpm，请先安装：https://pnpm.io/zh-CN/installation"
+  exit 1
+fi
+
+PORT=5173
+URL="http://localhost:${PORT}"
 
 echo "======================================"
-echo " Anki 制卡工具 本地 Server"
+echo " Anki 制卡工具"
 echo " 地址: ${URL}"
 echo " 按 Ctrl+C 停止"
 echo "======================================"
 echo ""
 
-# 优先 Python3，其次 Python2，最后 Node
-if command -v python3 >/dev/null 2>&1; then
+# 已有 dev server 在跑时直接打开，不再重复启动
+if curl -s -o /dev/null "$URL"; then
+  echo "检测到开发服务器已在运行，直接打开页面"
   open "$URL" 2>/dev/null || true
-  python3 -m http.server $PORT
-elif command -v python >/dev/null 2>&1; then
-  open "$URL" 2>/dev/null || true
-  python -m SimpleHTTPServer $PORT
-elif command -v npx >/dev/null 2>&1; then
-  open "$URL" 2>/dev/null || true
-  npx -y serve -l $PORT .
-else
-  echo "❌ 没找到 Python 或 Node"
-  echo "直接双击 anki-maker.html 也能用（大多数浏览器允许 file:// 连接 AnkiConnect）"
-  exit 1
+  exit 0
 fi
+
+pnpm install || exit 1
+pnpm --filter @zr/ui build || exit 1
+
+# 等开发服务器起来后打开浏览器
+(sleep 4 && open "$URL") 2>/dev/null &
+
+pnpm --filter @zr/anki-maker dev
