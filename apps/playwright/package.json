@@ -1,0 +1,17 @@
+{
+  "name": "fenbi-wrong-export",
+  "version": "0.1.0",
+  "private": true,
+  "description": "抓取粉笔练习错题并导出为纯文本",
+  "bin": {
+    "fenbi-wrong": "./fenbi.js"
+  },
+  "scripts": {
+    "login": "node fenbi.js login",
+    "latest": "node fenbi.js latest",
+    "export": "node fenbi.js export"
+  },
+  "dependencies": {
+    "playwright-core": "1.65.1"
+  }
+}

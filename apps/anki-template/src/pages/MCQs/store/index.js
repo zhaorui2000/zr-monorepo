@@ -1,6 +1,6 @@
 import { persistentAtom } from "@nanostores/persistent";
 import marked from "@utils/marked";
-import { parseMCQ } from "../utils/parseMCQ.js";
+import { parseMCQ, optionToHtml } from "../utils/parseMCQ.js";
 export const OPTION_LABELS = ["A", "B", "C", "D"];
 const questionContent = String.raw`{{问题}}`.trim();
 const parsedQuestion = parseMCQ(questionContent);
@@ -14,6 +14,9 @@ export const ANKI_TRUE_ANSWER = String.raw`{{答案}}`.toUpperCase();
 export const MCQ_OPTIONS = parsedQuestion
   ? OPTION_LABELS.map((label) => parsedQuestion.options[label])
   : OPTION_LABELS;
+export const MCQ_OPTIONS_HTML = MCQ_OPTIONS.map((option) =>
+  optionToHtml(option),
+);
 export const answer = persistentAtom("answer", /** @type {string} */ (""));
 export const isRandomOrder = persistentAtom("isRandomOrder", true, {
   encode: String,

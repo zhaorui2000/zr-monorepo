@@ -56,7 +56,8 @@
     const question = parser.parseFromString(ANKI_QUESTION, "text/html")
       .documentElement.textContent;
     const options = MCQ_OPTIONS.map(
-      (text, index) => `${OPTION_LABELS[index]}. ${text}`,
+      (text, index) =>
+        `${OPTION_LABELS[index]}. ${text.replace(/<img\b[^>]*>/gi, "")}`,
     ).join("\n");
 
     try {

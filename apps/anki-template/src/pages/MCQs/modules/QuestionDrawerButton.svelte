@@ -3,7 +3,7 @@
     ANKI_QUESTION,
     OPTION_LABELS,
     ANKI_TRUE_ANSWER,
-    MCQ_OPTIONS,
+    MCQ_OPTIONS_HTML,
     randomOrder,
     answer,
   } from "../store/index.js";
@@ -59,7 +59,9 @@
                 <Badge responsive className="mr-2" color="primary">
                   {OPTION_LABELS[row]}
                 </Badge>
-                <span class="whitespace-pre-wrap">{MCQ_OPTIONS[row]}</span>
+                <span class="whitespace-pre-wrap"
+                  >{@html MCQ_OPTIONS_HTML[row]}</span
+                >
               </div>
             </Radio>
           {/each}

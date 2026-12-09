@@ -296,46 +296,63 @@
 
   <!-- ===== 右侧：主操作区 ===== -->
   <div>
+    <!-- ④ 录入：批量录入 / 手动录入 两个 Tab -->
     <div class="panel">
-      <h2>④ 准备 Excel</h2>
-
-      <div class="row">
-        <button onclick="downloadTemplate()" id="tplBtn">⬇ 下载 Excel 模板</button>
-        <button class="ghost" onclick="downloadJsonlTemplate()">下载 JSONL 模板</button>
-        <button class="ghost" onclick="downloadCsvTemplate()">CSV</button>
+      <h2>④ 录入</h2>
+      <div class="tabs" id="entryTabs">
+        <div class="tab active" data-etag="batch" onclick="switchEntryTab('batch')">批量录入（Excel / JSONL）</div>
+        <div class="tab" data-etag="manual" onclick="switchEntryTab('manual')">手动录入</div>
       </div>
 
-      <div class="spacer"></div>
-
-      <div class="dropzone" id="dropzone">
-        <div><strong>⬆ 拖 文件到这里</strong></div>
-        <small>支持 .xlsx .xls .csv .jsonl .json，也可以点选</small>
-        <input type="file" id="fileInput" accept=".xlsx,.xls,.csv,.jsonl,.json" style="display:none" onchange="handleFile(this.files[0])">
-      </div>
-      <input type="text" id="fileName" readonly style="margin-top:8px; font-size:12px; background: var(--panel-2);">
-
-      <div class="spacer"></div>
-      <button class="ghost" onclick="togglePaste()">📋 直接粘贴 JSONL 文本</button>
-      <div id="pastePanel" class="collapsible" style="margin-top:8px;">
-        <div class="hint" style="margin-bottom:6px;">
-          每行一个 JSON 对象，字段名要和模型字段一致。JSONL 模板里有完整说明。
-          <span style="float:right;"><button class="ghost" style="padding:2px 8px;font-size:11px;" onclick="document.getElementById('pasteText').value=''">清空</button></span>
+      <!-- Tab 1：批量录入 -->
+      <div id="entry-batch">
+        <div class="row">
+          <button onclick="downloadTemplate()" id="tplBtn">⬇ 下载 Excel 模板</button>
+          <button class="ghost" onclick="downloadJsonlTemplate()">下载 JSONL 模板</button>
+          <button class="ghost" onclick="downloadCsvTemplate()">CSV</button>
         </div>
-        <textarea id="pasteText" placeholder='{"题目":"...","答案":"B","解析":"..."}&#10;{"题目":"...","答案":"C","解析":"..."}' style="font-family:ui-monospace,Menlo,monospace;font-size:12px;min-height:160px;"></textarea>
-        <div class="row" style="margin-top:8px;">
-          <button onclick="parsePastedJsonl()">✓ 解析并预览</button>
-          <button class="ghost" onclick="autoFillPasteExample()">填一条示例</button>
+
+        <div class="spacer"></div>
+
+        <div class="dropzone" id="dropzone">
+          <div><strong>⬆ 拖 文件到这里</strong></div>
+          <small>支持 .xlsx .xls .csv .jsonl .json，也可以点选</small>
+          <input type="file" id="fileInput" accept=".xlsx,.xls,.csv,.jsonl,.json" style="display:none" onchange="handleFile(this.files[0])">
+        </div>
+        <input type="text" id="fileName" readonly style="margin-top:8px; font-size:12px; background: var(--panel-2);">
+
+        <div class="spacer"></div>
+        <button class="ghost" onclick="togglePaste()">📋 直接粘贴 JSONL 文本</button>
+        <div id="pastePanel" class="collapsible" style="margin-top:8px;">
+          <div class="hint" style="margin-bottom:6px;">
+            每行一个 JSON 对象，字段名要和模型字段一致。JSONL 模板里有完整说明。
+            <span style="float:right;"><button class="ghost" style="padding:2px 8px;font-size:11px;" onclick="document.getElementById('pasteText').value=''">清空</button></span>
+          </div>
+          <textarea id="pasteText" placeholder='{"题目":"...","答案":"B","解析":"..."}&#10;{"题目":"...","答案":"C","解析":"..."}' style="font-family:ui-monospace,Menlo,monospace;font-size:12px;min-height:160px;"></textarea>
+          <div class="row" style="margin-top:8px;">
+            <button onclick="parsePastedJsonl()">✓ 解析并加入预览</button>
+            <button class="ghost" onclick="autoFillPasteExample()">填一条示例</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tab 2：手动录入 -->
+      <div id="entry-manual" style="display:none;">
+        <div id="manualForm">
+          <div class="hint" style="text-align:center; padding:20px 0;">请先在左侧选择卡片模型（或填写字段）</div>
         </div>
       </div>
     </div>
 
+    <!-- ⑤ 预览：两个 Tab 录入的卡片都在这里，可逐条删除 -->
     <div class="panel" style="margin-top:16px;">
-      <h2>⑤ 预览 & 导入</h2>
+      <h2>⑤ 预览</h2>
       <div id="previewArea">
-        <div class="hint" style="text-align:center; padding:40px 0;">还没有数据，请先拖入 Excel</div>
+        <div class="hint" style="text-align:center; padding:40px 0;">还没有数据，请先在上方录入或导入</div>
       </div>
     </div>
 
+    <!-- ⑥ 执行 -->
     <div class="panel" style="margin-top:16px;">
       <h2>⑥ 执行</h2>
       <div class="row">
@@ -423,7 +440,12 @@ async function scanAnki() {
     const ms = document.getElementById('modelSel');
     ms.innerHTML = models.map(m => `<option>${escapeHtml(m.name)}</option>`).join('');
     const ds = document.getElementById('deckSel');
-    ds.innerHTML = decksRes.map(d => `<option>${escapeHtml(d)}</option>`).join('');
+    const prevDeck = ds.value;          // 记住用户之前选的牌组
+    const deckList = [...decksRes];
+    ds.innerHTML = deckList.map(d => `<option>${escapeHtml(d)}</option>`).join('');
+    // 优先恢复之前的选择，否则选中 Anki 里的第一个牌组
+    if (prevDeck && deckList.includes(prevDeck)) ds.value = prevDeck;
+    else if (deckList.length) ds.value = deckList[0];
 
     document.getElementById('afterScan').style.display = 'block';
     if (state.selModel) {
@@ -433,6 +455,7 @@ async function scanAnki() {
       onModelChange();
     }
     log(`📋 扫描到 ${models.length} 个模型，${decksRes.length} 个牌组`, 'info');
+    updateManualDeckView();
   } catch (e) {
     log(`❌ 扫描失败：${e.message}`, 'err');
   }
@@ -453,6 +476,7 @@ function onModelChange() {
   // 重置行
   state.rows = [];
   updateMediaFieldsUI();
+  renderManualForm();
   renderPreview();
   updateRunBtn();
 }
@@ -461,9 +485,17 @@ function onModelChange() {
    离线面板切换
    ============================================================ */
 function switchTab(name) {
-  document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.tab === name));
-  document.querySelectorAll('.collapsible').forEach(c => c.classList.remove('active'));
+  document.querySelectorAll('#offlineCfg .tab').forEach(t => t.classList.toggle('active', t.dataset.tab === name));
+  document.querySelectorAll('#offlineCfg .collapsible').forEach(c => c.classList.remove('active'));
   document.getElementById('tab-' + name).classList.add('active');
+}
+
+// 右侧录入区 Tab 切换（批量录入 / 手动录入）
+function switchEntryTab(name) {
+  document.querySelectorAll('#entryTabs .tab').forEach(t =>
+    t.classList.toggle('active', t.dataset.etag === name));
+  document.getElementById('entry-batch').style.display = name === 'batch' ? 'block' : 'none';
+  document.getElementById('entry-manual').style.display = name === 'manual' ? 'block' : 'none';
 }
 
 function loadApkgModel(input) {
@@ -477,13 +509,14 @@ function applyOfflineCfg() {
   if (!fldTxt) { state.fields = []; return; }
   state.fields = fldTxt.split('\n').map(s => s.trim()).filter(Boolean);
   state.selModel = document.getElementById('offModel').value.trim() || 'Generic';
-  state.selDeck = document.getElementById('offDeck').value.trim() || 'Default';
+  state.selDeck = document.getElementById('offDeck').value.trim() || '未分类';
   // 清 mediaFields 中已删除的
   for (const mf of [...state.mediaFields]) {
     if (!state.fields.includes(mf)) state.mediaFields.delete(mf);
   }
   state.rows = [];
   updateMediaFieldsUI();
+  renderManualForm();
   renderPreview();
   updateRunBtn();
 }
@@ -693,14 +726,14 @@ function handleFile(file) {
       try {
         const rows = parseJsonlContent(e.target.result);
         if (!rows.length) { log('❌ JSONL 为空', 'err'); return; }
-        state.rows = rows;
+        state.rows.push(...rows);
         // 检查字段名和当前模型是否对齐
         const allKeys = [...new Set(rows.flatMap(r => Object.keys(r)))];
         if (state.fields.length) {
           const matched = state.fields.filter(f => allKeys.includes(f));
           const missing = state.fields.filter(f => !allKeys.includes(f));
           const extra = allKeys.filter(k => !state.fields.includes(k) && k !== '牌组');
-          log(`✅ 解析到 ${rows.length} 条 JSONL 记录`, 'ok');
+          log(`✅ 解析到 ${rows.length} 条 JSONL 记录，已加入预览（当前共 ${state.rows.length} 条）`, 'ok');
           if (matched.length === state.fields.length) {
             log(`✓ 字段名全部对齐（${matched.length}/${state.fields.length}）`, 'ok');
           } else {
@@ -709,7 +742,7 @@ function handleFile(file) {
             if (extra.length) log(`  JSONL 有但模型没有的字段（会被忽略）：${extra.join(', ')}`, 'warn');
           }
         } else {
-          log(`✅ 解析到 ${rows.length} 条 JSONL 记录（未选模型，暂不校验字段）`, 'ok');
+          log(`✅ 解析到 ${rows.length} 条 JSONL 记录（未选模型，暂不校验字段），已加入预览（当前共 ${state.rows.length} 条）`, 'ok');
         }
         renderPreview();
         updateRunBtn();
@@ -730,12 +763,12 @@ function handleFile(file) {
       const ws = wb.Sheets[wb.SheetNames[0]];
       const rows = XLSX.utils.sheet_to_json(ws, { defval: '' });
       if (!rows.length) { log('❌ Excel 为空', 'err'); return; }
-      state.rows = rows.map(r => {
+      state.rows.push(...rows.map(r => {
         const obj = {};
         for (const k of Object.keys(r)) obj[k.trim()] = r[k];
         return obj;
-      });
-      log(`✅ 解析到 ${state.rows.length} 行`, 'ok');
+      }));
+      log(`✅ 解析到 ${state.rows.length} 行，已加入预览`, 'ok');
       renderPreview();
       updateRunBtn();
     } catch (err) {
@@ -816,7 +849,7 @@ function parsePastedJsonl() {
 
   const rows = parseJsonlContent(text);
   if (!rows.length) { log('❌ 粘贴内容为空或全部解析失败', 'err'); return; }
-  state.rows = rows;
+  state.rows.push(...rows);
 
   // 字段对齐检查
   const allKeys = [...new Set(rows.flatMap(r => Object.keys(r)))];
@@ -824,7 +857,7 @@ function parsePastedJsonl() {
     const matched = state.fields.filter(f => allKeys.includes(f));
     const missing = state.fields.filter(f => !allKeys.includes(f));
     const extra = allKeys.filter(k => !state.fields.includes(k) && k !== '牌组');
-    log(`✅ 解析到 ${rows.length} 条 JSONL 记录（剪贴板）`, 'ok');
+    log(`✅ 解析到 ${rows.length} 条 JSONL 记录（剪贴板），已加入预览（当前共 ${state.rows.length} 条）`, 'ok');
     if (matched.length === state.fields.length) {
       log(`✓ 字段名全部对齐（${matched.length}/${state.fields.length}）`, 'ok');
     } else {
@@ -833,7 +866,7 @@ function parsePastedJsonl() {
       if (extra.length) log(`  JSONL 有但模型没有的字段（会被忽略）：${extra.join(', ')}`, 'warn');
     }
   } else {
-    log(`✅ 解析到 ${rows.length} 条 JSONL 记录（未选模型，暂不校验字段）`, 'ok');
+    log(`✅ 解析到 ${rows.length} 条 JSONL 记录（未选模型，暂不校验字段），已加入预览（当前共 ${state.rows.length} 条）`, 'ok');
   }
   renderPreview();
   updateRunBtn();
@@ -849,22 +882,145 @@ function autoFillPasteExample() {
 /* ============================================================
    预览
    ============================================================ */
+/* ============================================================
+   手动录入
+   ============================================================ */
+let lastManualInput = null;
+
+function renderManualForm() {
+  const box = document.getElementById('manualForm');
+  if (!box) return;
+  if (!state.fields.length) {
+    box.innerHTML = '<div class="hint" style="text-align:center; padding:20px 0;">请先在左侧选择卡片模型（或填写字段）</div>';
+    return;
+  }
+  const fieldsHtml = state.fields.map((f, i) => `
+    <div style="margin-bottom:10px;">
+      <label>${escapeHtml(f)}</label>
+      <textarea id="mfield-${i}" data-field="${escapeAttr(f)}" style="min-height:56px;"></textarea>
+    </div>
+  `).join('');
+  box.innerHTML = `
+    <div class="hint" style="margin-bottom:10px;">
+      本页录入的卡片都会写入左侧当前牌组：<strong id="mDeckInfo">${escapeHtml(getCurrentDeck())}</strong>
+      （换牌组请在左侧「默认牌组」里选）
+    </div>
+    ${fieldsHtml}
+    <div id="mMediaQuick" class="hint" style="margin:2px 0 6px;"></div>
+    <div class="row">
+      <button onclick="addManualCard()">➕ 添加到预览</button>
+      <button class="ghost" onclick="clearManualForm()">🧹 清空</button>
+    </div>
+    <div class="hint" id="mStatus" style="margin-top:6px;"></div>
+  `;
+  box.querySelectorAll('textarea[id^="mfield-"]').forEach(el => {
+    el.addEventListener('focus', () => { lastManualInput = el; });
+  });
+  renderManualMediaQuick();
+}
+
+// 当前生效的牌组：取左侧当前选择（在线=牌组下拉，离线=offDeck/默认），不放右侧输入框
+function getCurrentDeck() {
+  if (state.online) {
+    const el = document.getElementById('deckSel');
+    return (el && el.value) || '未分类';
+  }
+  return (state.selDeck || (document.getElementById('offDeck')?.value || '').trim() || '未分类');
+}
+
+// 左侧牌组变化 → 更新手动录入区的牌组提示（不重建表单，保留已填内容）
+function updateManualDeckView() {
+  const el = document.getElementById('mDeckInfo');
+  if (el) el.textContent = getCurrentDeck();
+}
+
+function renderManualMediaQuick() {
+  const box = document.getElementById('mMediaQuick');
+  if (!box) return;
+  if (!mediaLib.size) {
+    box.innerHTML = '<span style="opacity:.7;">提示：先在左侧「上传媒体文件」，这里会列出图片，点击即可把文件名插入字段</span>';
+    return;
+  }
+  box.innerHTML = '🖼 点击插入图片名：' + [...mediaLib.keys()].map(n =>
+    `<span class="field-chip" style="cursor:pointer;" onclick="insertManualMedia('${escapeAttr(n)}')">${escapeHtml(n)}</span>`
+  ).join('');
+}
+
+function insertManualMedia(name) {
+  let el = lastManualInput;
+  if (!el || !document.body.contains(el)) {
+    el = document.querySelector('#manualForm textarea[id^="mfield-"]');
+  }
+  if (!el) return;
+  const start = el.selectionStart ?? el.value.length;
+  const end = el.selectionEnd ?? el.value.length;
+  const before = el.value.slice(0, start);
+  const after = el.value.slice(end);
+  const sep = before && !/\s$/.test(before) ? ' ' : '';
+  const insert = sep + name + ' ';
+  el.value = before + insert + after;
+  el.focus();
+  const pos = (before + insert).length;
+  el.setSelectionRange(pos, pos);
+  lastManualInput = el;
+}
+
+function addManualCard() {
+  if (!state.fields.length) { alert('请先选择卡片模型'); return; }
+  const deck = getCurrentDeck();
+  const row = { '牌组': deck };
+  let hasContent = false;
+  state.fields.forEach((f, i) => {
+    const el = document.getElementById('mfield-' + i);
+    const v = el ? el.value.trim() : '';
+    row[f] = v;
+    if (v) hasContent = true;
+  });
+  if (!hasContent) { alert('请至少填写一个字段'); return; }
+  state.rows.push(row);
+  renderPreview();
+  updateRunBtn();
+  clearManualForm();
+  const st = document.getElementById('mStatus');
+  if (st) st.textContent = `✅ 已加入预览，当前共 ${state.rows.length} 张（可继续录入）`;
+  log(`➕ 手动录入第 ${state.rows.length} 张（牌组：${deck}）`, 'ok');
+}
+
+function clearManualForm() {
+  if (!state.fields.length) return;
+  state.fields.forEach((f, i) => {
+    const el = document.getElementById('mfield-' + i);
+    if (el) el.value = '';
+  });
+  const first = document.querySelector('#manualForm textarea[id^="mfield-"]');
+  if (first) first.focus();
+}
+
 function renderPreview() {
   const area = document.getElementById('previewArea');
   if (!state.rows.length) {
-    area.innerHTML = '<div class="hint" style="text-align:center; padding:40px 0;">还没有数据，请先拖入 Excel</div>';
+    area.innerHTML = '<div class="hint" style="text-align:center; padding:40px 0;">还没有数据，请先在上方录入或导入</div>';
     return;
   }
   // 用第一个行的 key 做表头
   const headers = Object.keys(state.rows[0]);
-  const head = '<tr>' + headers.map(h => `<th>${escapeHtml(h)}</th>`).join('') + '</tr>';
-  const body = state.rows.slice(0, 200).map(r =>
-    '<tr>' + headers.map(h => `<td title="${escapeAttr(String(r[h]||''))}">${escapeHtml(String(r[h]||'')).replace(/\n/g,'⏎')}</td>`).join('') + '</tr>'
+  const head = '<tr>' + headers.map(h => `<th>${escapeHtml(h)}</th>`).join('') + '<th style="width:52px;">操作</th></tr>';
+  // 只显示前 200 行；i 即 state.rows 的绝对下标，删除用
+  const body = state.rows.slice(0, 200).map((r, i) =>
+    '<tr>' + headers.map(h => `<td title="${escapeAttr(String(r[h]||''))}">${escapeHtml(String(r[h]||'')).replace(/\n/g,'⏎')}</td>`).join('') +
+    `<td><button class="ghost" style="padding:2px 8px;font-size:11px;" onclick="deleteRow(${i})">✕ 删除</button></td></tr>`
   ).join('');
   const foot = state.rows.length > 200
     ? `<div class="hint" style="margin-top:6px;">只显示前 200 行，共 ${state.rows.length} 行</div>`
     : `<div class="hint" style="margin-top:6px;">共 ${state.rows.length} 行</div>`;
   area.innerHTML = `<div class="tbl-wrap"><table><thead>${head}</thead><tbody>${body}</tbody></table></div>${foot}`;
+}
+
+function deleteRow(i) {
+  if (i < 0 || i >= state.rows.length) return;
+  state.rows.splice(i, 1);
+  renderPreview();
+  updateRunBtn();
 }
 
 /* ============================================================
@@ -936,6 +1092,7 @@ function onMediaUpload(e) {
     mediaLib.set(f.name, f);
   }
   renderMediaList();
+  renderManualMediaQuick();
 }
 
 function renderMediaList() {
@@ -953,6 +1110,7 @@ function renderMediaList() {
 function removeMedia(name) {
   mediaLib.delete(name);
   renderMediaList();
+  renderManualMediaQuick();
 }
 
 async function getMediaBase64(filename) {
@@ -988,6 +1146,35 @@ function mediaRef(filename) {
 }
 
 /* ============================================================
+   自动媒体识别：字段里出现 mediaLib 中的文件名 → 自动替换成引用
+   （用于手动录入时"粘贴图片文件名"的场景，不需要勾选附件字段）
+   ============================================================ */
+function escapeReg(s) {
+  return String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function applyAutoMedia(text, usedSet) {
+  let out = String(text ?? '');
+  if (!out || !mediaLib.size) return out;
+  // 从长到短处理，避免短文件名污染长文件名
+  const names = [...mediaLib.keys()].sort((a, b) => b.length - a.length);
+  for (const name of names) {
+    if (!out.includes(name)) continue;
+    // 已经是 Anki 引用 → 只记录，不重复替换
+    const imgRe = new RegExp(`src\\s*=\\s*["']${escapeReg(name)}["']`, 'i');
+    const sndRe = new RegExp(`\\[sound:${escapeReg(name)}\\]`, 'i');
+    if (imgRe.test(out) || sndRe.test(out)) { usedSet.add(name); continue; }
+    // 文件名边界：前后不能紧邻文件名字符（避免 a.jpg 命中 bba.jpg）
+    const testRe = new RegExp(`(^|[^\\w\\u4e00-\\u9fa5.\\-])${escapeReg(name)}(?=$|[^\\w\\u4e00-\\u9fa5.\\-])`);
+    if (!testRe.test(out)) continue;
+    const gRe = new RegExp(`(^|[^\\w\\u4e00-\\u9fa5.\\-])${escapeReg(name)}(?=$|[^\\w\\u4e00-\\u9fa5.\\-])`, 'g');
+    out = out.replace(gRe, (m, p1) => p1 + mediaRef(name));
+    usedSet.add(name);
+  }
+  return out;
+}
+
+/* ============================================================
    执行：在线写入
    ============================================================ */
 async function run() {
@@ -999,47 +1186,85 @@ async function runOnline() {
   log('\n── 开始在线写入 ──', 'info');
   applyOfflineCfgSilent(); // 离线的字段填法也要同步
   if (!state.selModel) { alert('请选择模型'); return; }
-  if (!state.rows.length) { alert('请先拖入 Excel'); return; }
+  if (!state.rows.length) { alert('还没有数据，请先手动录入或导入文件'); return; }
 
-  // 准备：检测 Excel 是否有"牌组"列、是否覆盖默认
-  const hasDeckCol = state.rows[0] && Object.keys(state.rows[0]).includes('牌组');
-  const defaultDeck = document.getElementById('deckSel').value;
+  // 默认牌组：下拉选中的，兜底"未分类"
+  const deckSelEl = document.getElementById('deckSel');
+  const defaultDeck = (deckSelEl && deckSelEl.value) || '未分类';
 
-  let ok = 0, fail = 0, skipped = 0;
+  // 收集用到的牌组，自动创建不存在的（含"未分类"）
+  const usedDecks = new Set();
+  for (const row of state.rows) {
+    const d = (row['牌组'] && String(row['牌组']).trim()) || defaultDeck;
+    if (d) usedDecks.add(d);
+  }
+  const existingDecks = new Set(state.decks);
+  for (const d of usedDecks) {
+    if (existingDecks.has(d)) continue;
+    try {
+      await ankiInvoke('createDeck', { deck: d });
+      state.decks.push(d);
+      existingDecks.add(d);
+      log(`🆕 已自动创建牌组：${d}`, 'ok');
+    } catch (e) {
+      log(`⚠ 创建牌组「${d}」失败：${e.message}`, 'warn');
+    }
+  }
+
+  let ok = 0, fail = 0;
   let idx = 0;
+  const uploaded = new Set(); // 已上传媒体，跨行去重
+  const warnedMedia = new Set();
+
   for (const row of state.rows) {
     idx++;
     try {
-      // 取字段值
       const fields = {};
-      for (const f of state.fields) {
-        fields[f] = String(row[f] ?? '').trim();
-      }
+      for (const f of state.fields) fields[f] = String(row[f] ?? '').trim();
 
-      // 附件处理：如果该字段是媒体字段且值不为空
       const mediaToStore = []; // [{filename, data}]
+
+      // ① 兼容老的"勾选附件字段"机制（Excel 场景）
       for (const f of state.mediaFields) {
-        const v = (row[f] || '').trim();
+        const v = (fields[f] || '').trim();
         if (!v) continue;
-        // v 可能是 "文件名.jpg" 或 "文件夹/文件名.jpg"
         const base = v.split(/[\/\\]/).pop();
+        if (uploaded.has(base)) { fields[f] = mediaRef(base); continue; }
         const b64 = await getMediaBase64(v);
         if (!b64) {
-          log(`⚠ 第${idx}行 字段[${f}]的媒体 "${v}" 未找到，请先在媒体上传区添加该文件（只需要 basename），暂跳过`, 'warn');
-          // 仍然写，不阻塞整行；但不替换引用格式
+          if (!warnedMedia.has(base)) {
+            log(`⚠ 字段[${f}]的媒体 "${v}" 未找到，请先在左侧上传该文件，暂跳过`, 'warn');
+            warnedMedia.add(base);
+          }
           continue;
         }
         mediaToStore.push({ filename: base, data: b64 });
         fields[f] = mediaRef(base);
       }
 
-      // 先 store 所有媒体
+      // ② 自动识别字段里出现的图片/音频文件名（手动录入场景，无需勾选）
+      const usedHere = new Set();
+      for (const f of state.fields) fields[f] = applyAutoMedia(fields[f], usedHere);
+      for (const name of usedHere) {
+        if (uploaded.has(name)) continue;
+        const b64 = await getMediaBase64(name);
+        if (b64) {
+          mediaToStore.push({ filename: name, data: b64 });
+        } else if (!warnedMedia.has(name)) {
+          log(`⚠ 图片「${name}」未在左侧附件列表中找到，字段里保留原始文字`, 'warn');
+          warnedMedia.add(name);
+        }
+      }
+
+      // 上传媒体（去重）
       for (const m of mediaToStore) {
+        if (uploaded.has(m.filename)) continue;
+        uploaded.add(m.filename);
         await ankiInvoke('storeMediaFile', { filename: m.filename, data: m.data });
       }
 
-      // 选牌组：行指定 > 默认
-      const deck = hasDeckCol && row['牌组'] ? String(row['牌组']).trim() : defaultDeck;
+      // 牌组：逐行判断（手动录入每行自带牌组）> 默认
+      const deck = (row['牌组'] && String(row['牌组']).trim()) || defaultDeck;
       if (!deck) { fail++; log(`❌ 第${idx}行：没有指定牌组`, 'err'); continue; }
 
       const note = {
@@ -1060,11 +1285,10 @@ async function runOnline() {
       fail++;
       log(`❌ 第${idx}行：${e.message}`, 'err');
     }
-    // 进度
     if (idx % 50 === 0) log(`… 已处理 ${idx} / ${state.rows.length}`, 'info');
   }
 
-  log(`\n── 完成：成功 ${ok}，失败 ${fail}，跳过 ${skipped} ──`, fail ? 'err' : 'ok');
+  log(`\n── 完成：成功 ${ok}，失败 ${fail} ──`, fail ? 'err' : 'ok');
 }
 
 /* ============================================================
@@ -1073,83 +1297,59 @@ async function runOnline() {
 function exportOffline() {
   applyOfflineCfg();
   if (!state.fields.length) { alert('请先配置字段'); return; }
-  if (!state.rows.length) { alert('请先拖入 Excel'); return; }
+  if (!state.rows.length) { alert('还没有数据，请先手动录入或导入文件'); return; }
 
-  // 我们要产出：
-  //  1) 一个 .txt（Anki 导入格式，UTF-8，tab 分隔）
-  //  2) 一个 media/ 子目录（JSZip 打在一起成 zip）
-  //  注意：离线模式要求用户把 media 目录里的文件手动拷到 Anki 的 collection.media
-  //        或在 Anki 里用"导入 media"功能
-
+  // 产出：1) 导入 txt（tab 分隔） 2) 有媒体时打 zip（txt + media/）
   const txtLines = [];
-  txtLines.push(`#separator:tab`);
-  txtLines.push(`#html:true`);
-  txtLines.push(`#model:${state.selModel}`);
-  txtLines.push(`#notetype column:1`);   // 让每一行开头是模型名... 不如不用这个，用 Anki 默认行为
-  // 简化：每行 fields + deck
-  // Anki 导入格式可以在 tab 分隔的最后一列加 deck::subdeck 用 tab
-  // 但更稳的是每行列：模型名<TAB>牌组<TAB>字段1<TAB>字段2...
-  // 用 #columns 指令:  model<TAB>deck<TAB>fields...
-  // 我们就做：
-  txtLines.length = 0; // reset
   txtLines.push(`#separator:tab`);
   txtLines.push(`#html:true`);
   txtLines.push(`#columns:model<tab>deck<tab>${state.fields.join('<tab>')}`);
 
-  // 对每行
-  const hasDeckCol = state.rows[0] && Object.keys(state.rows[0]).includes('牌组');
-  let mediaNeeded = false;
+  const usedMedia = new Set();
+  const defaultDeck = state.selDeck || '未分类';
 
   for (const row of state.rows) {
+    const rowUsed = new Set();
     const fieldVals = state.fields.map(f => {
       let v = String(row[f] ?? '').trim();
-      // 如果是媒体字段且有值
+      // 勾选的附件字段
       if (state.mediaFields.has(f) && v) {
         const base = v.split(/[\/\\]/).pop();
         v = mediaRef(base);
-        mediaNeeded = true;
+        rowUsed.add(base);
       }
-      // Anki 导入里 tab / 换行 / 引号 需要处理
+      // 自动识别字段里的图片/音频文件名
+      v = applyAutoMedia(v, rowUsed);
       return v.replace(/\t/g, ' ').replace(/\r?\n/g, '<br>');
     });
-    const deck = (hasDeckCol && row['牌组'] ? String(row['牌组']).trim() : '') || state.selDeck;
-    const model = state.selModel;
-    txtLines.push([model, deck, ...fieldVals].join('\t'));
+    rowUsed.forEach(n => usedMedia.add(n));
+    // 逐行判断牌组（手动录入每行自带）
+    const deck = (row['牌组'] && String(row['牌组']).trim()) || defaultDeck;
+    txtLines.push([state.selModel, deck, ...fieldVals].join('\t'));
   }
 
   const txtContent = txtLines.join('\n');
   const txtBlob = new Blob([txtContent], { type: 'text/plain;charset=utf-8' });
 
-  // 如果没有媒体依赖，直接下 txt
-  if (!mediaNeeded) {
+  if (!usedMedia.size) {
     downloadBlob(txtBlob, `${sanitize(state.selModel || 'anki')}-import.txt`);
     log(`⬇ 已导出导入文件：${sanitize(state.selModel || 'anki')}-import.txt`, 'ok');
     log(`导入方法：Anki → 文件 → 导入… → 选这个 txt → 模型选"${state.selModel}"`, 'info');
     return;
   }
 
-  // 有媒体，打 zip（需 JSZip）
   log('📦 正在打包 txt + media 为 zip...', 'info');
-  downloadZipWithMedia(txtContent);
+  downloadZipWithMedia(txtContent, usedMedia);
 }
 
-function downloadZipWithMedia(txtContent) {
-  // 动态加载 JSZip
+function downloadZipWithMedia(txtContent, usedMedia) {
   const script = document.createElement('script');
   script.src = 'https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js';
   script.onload = () => {
     const zip = new JSZip();
     zip.file(`${sanitize(state.selModel || 'anki')}-import.txt`, txtContent);
     const mediaFolder = zip.folder('media');
-    // 把 mediaLib 里用到的文件加进去
-    const neededBases = new Set();
-    for (const row of state.rows) {
-      for (const f of state.mediaFields) {
-        const v = String(row[f] ?? '').trim();
-        if (v) neededBases.add(v.split(/[\/\\]/).pop());
-      }
-    }
-    for (const base of neededBases) {
+    for (const base of usedMedia) {
       const f = mediaLib.get(base);
       if (f) mediaFolder.file(base, f);
     }
@@ -1216,13 +1416,25 @@ function sanitize(s) { return String(s).replace(/[^\w\u4e00-\u9fa5-]+/g, '_').sl
 // 页面加载后自动检测一次
 window.addEventListener('DOMContentLoaded', () => {
   setTimeout(testConn, 200);
-  // 离线面板的变更也要反映到 state
-  ['offFields','offModel','offDeck'].forEach(id => {
+  // 字段名/模型变化 → 重建表单；牌组变化 → 只更新展示（避免清空正在填的内容）
+  ['offFields','offModel'].forEach(id => {
     const el = document.getElementById(id);
     if (el) el.addEventListener('input', () => {
       if (!state.online) { applyOfflineCfg(); }
     });
   });
+  const offDeckEl = document.getElementById('offDeck');
+  if (offDeckEl) offDeckEl.addEventListener('input', () => {
+    if (!state.online) {
+      state.selDeck = offDeckEl.value.trim() || '未分类';
+      updateManualDeckView();
+    }
+  });
+  // 左侧在线牌组下拉 → 右侧手动录入牌组联动
+  const deckSelEl = document.getElementById('deckSel');
+  if (deckSelEl) deckSelEl.addEventListener('change', updateManualDeckView);
+  // 初始化手动录入表单（未选模型时显示提示）
+  renderManualForm();
 });
 </script>
 

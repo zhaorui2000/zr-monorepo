@@ -2,8 +2,14 @@ const OPTION_PATTERN = /^\s*([A-D])\s*(?:[.．、:：)）]|$)\s*(.*)$/i;
 
 /** @param {string} content */
 function normalizeContent(content) {
+  /** @type {string[]} */
+  const images = [];
   return content
     .replace(/^\uFEFF/, "")
+    .replace(/<img\b[^>]*>/gi, (tag) => {
+      images.push(tag);
+      return `\u0000${images.length - 1}\u0000`;
+    })
     .replace(/<\s*br\s*\/?>/gi, "\n")
     .replace(/<\/(?:p|div|li|h[1-6])\s*>/gi, "\n")
     .replace(/<\s*(?:p|div|li|h[1-6])\b[^>]*>/gi, "\n")
@@ -23,7 +29,26 @@ function normalizeContent(content) {
     )
     .replace(/\r\n?/g, "\n")
     .replace(/\n{3,}/g, "\n\n")
+    .replace(/\u0000(\d+)\u0000/g, (_, index) => images[Number(index)])
     .trim();
+}
+
+/**
+ * 将选项文本转为可安全 {@html} 渲染的 HTML，仅保留 <img> 标签
+ * @param {string} text
+ */
+export function optionToHtml(text) {
+  return text
+    .split(/(<img\b[^>]*>)/gi)
+    .map((part, index) =>
+      index % 2
+        ? part
+        : part
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;"),
+    )
+    .join("");
 }
 
 /** @param {string} content */

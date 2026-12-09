@@ -11,7 +11,7 @@
     randomOrder,
     OPTION_LABELS,
     ANKI_QUESTION,
-    MCQ_OPTIONS,
+    MCQ_OPTIONS_HTML,
   } from "./store";
   import { onMount } from "svelte";
 
@@ -67,7 +67,7 @@
             value={OPTION_LABELS[row]}
             name={radioName}
           >
-            <span class="whitespace-pre-wrap">{MCQ_OPTIONS[row]}</span>
+            <span class="whitespace-pre-wrap">{@html MCQ_OPTIONS_HTML[row]}</span>
           </Radio>
         {/each}
       </div>
