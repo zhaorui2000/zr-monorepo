@@ -1,7 +1,13 @@
 import JSZip from "jszip";
 import downloadBlob from "@zr/utils/DOM/downloadBlob.js";
 import sanitize from "./sanitize.js";
-import { applyAutoMedia, mediaRef } from "./media.js";
+import {
+  applyAutoMedia,
+  isMediaName,
+  mediaRef,
+  normalizeMediaName,
+  resolveMediaName,
+} from "./media.js";
 
 /**
  * 离线导出：生成 Anki 导入 txt；含媒体时打包 zip（txt + media/）
@@ -32,16 +38,30 @@ export default async function exportOffline({
 
   /** @type {Set<string>} */
   const usedMedia = new Set();
+  /** @type {Set<string>} */
+  const warnedMedia = new Set();
   for (const row of rows) {
     /** @type {Set<string>} */
     const rowUsed = new Set();
     const fieldVals = fields.map((f) => {
       let v = String(row[f] ?? "").trim();
-      // 勾选的附件字段：值为媒体文件名，改写为引用
+      // 勾选的附件字段：值为媒体文件名时改写为引用
       if (mediaFields.has(f) && v) {
-        const base = v.split(/[\/\\]/).pop() ?? v;
-        v = mediaRef(base);
-        rowUsed.add(base);
+        const name = normalizeMediaName(v);
+        const key = resolveMediaName(name, mediaLib);
+        if (key) {
+          v = mediaRef(key);
+          rowUsed.add(key);
+        } else if (isMediaName(name) && !/\s/.test(name)) {
+          if (!warnedMedia.has(name)) {
+            log(
+              `字段[${f}]的媒体 "${v}" 未在左侧附件列表中找到，已保留原文`,
+              "warn",
+            );
+            warnedMedia.add(name);
+          }
+        }
+        // 值不是媒体文件名（如选项字母“C”、纯文本）→ 保留原文
       }
       // 自动识别字段里的媒体文件名
       v = applyAutoMedia(v, [...mediaLib.keys()], rowUsed);

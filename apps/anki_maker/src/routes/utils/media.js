@@ -2,6 +2,7 @@ import fileToBase64 from "@zr/utils/File/fileToBase64.js";
 
 const IMG_EXTS = ["jpg", "jpeg", "png", "gif", "webp", "bmp", "svg"];
 const AUD_EXTS = ["mp3", "wav", "ogg", "m4a", "flac", "aac", "wma"];
+const MEDIA_EXTS = new Set([...IMG_EXTS, ...AUD_EXTS]);
 
 /**
  * 根据扩展名生成 Anki 媒体引用
@@ -57,14 +58,53 @@ export function applyAutoMedia(text, names, usedSet) {
 }
 
 /**
- * 从媒体库取文件并转 base64（按 basename 匹配）
+ * 清洗媒体文件名：去掉零宽字符/BOM/不间断空格、首尾引号，取 basename
+ * （数据来源常混入肉眼不可见的字符，直接精确匹配会漏）
+ * @param {string} s
+ */
+export function normalizeMediaName(s) {
+  let v = String(s ?? "")
+    .replace(/[\u200B-\u200D\uFEFF\u00A0]/g, "")
+    .trim();
+  v = v
+    .replace(/^[\"'`“”‘’「」『』]+/, "")
+    .replace(/[\"'`“”‘’「」『』]+$/, "")
+    .trim();
+  return (v.split(/[\/\\]/).pop() ?? v).trim();
+}
+
+/**
+ * 是否是已知媒体扩展名的文件名
+ * @param {string} name
+ */
+export function isMediaName(name) {
+  return MEDIA_EXTS.has((name.split(".").pop() || "").toLowerCase());
+}
+
+/**
+ * 在媒体库中查找文件：精确匹配优先，其次忽略大小写
+ * @param {string} name 已清洗的文件名
+ * @param {Map<string, File>} mediaLib
+ * @returns {string | null} 命中的媒体库键名（用它取文件/生成引用）
+ */
+export function resolveMediaName(name, mediaLib) {
+  if (!name) return null;
+  if (mediaLib.has(name)) return name;
+  const lower = name.toLowerCase();
+  for (const k of mediaLib.keys()) {
+    if (k.toLowerCase() === lower) return k;
+  }
+  return null;
+}
+
+/**
+ * 从媒体库取文件并转 base64（清洗后按 basename 匹配，忽略大小写）
  * @param {string} filename
  * @param {Map<string, File>} mediaLib
  * @returns {Promise<string | null>}
  */
 export async function getMediaBase64(filename, mediaLib) {
-  const base = (filename.split(/[\/\\]/).pop() ?? filename).trim();
-  const file = mediaLib.get(base);
-  if (!file) return null;
-  return await fileToBase64(file);
+  const key = resolveMediaName(normalizeMediaName(filename), mediaLib);
+  if (!key) return null;
+  return await fileToBase64(/** @type {File} */ (mediaLib.get(key)));
 }

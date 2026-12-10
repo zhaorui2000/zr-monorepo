@@ -1,5 +1,12 @@
 import ankiInvoke from "./ankiConnect.js";
-import { applyAutoMedia, getMediaBase64, mediaRef } from "./media.js";
+import {
+  applyAutoMedia,
+  getMediaBase64,
+  isMediaName,
+  mediaRef,
+  normalizeMediaName,
+  resolveMediaName,
+} from "./media.js";
 
 /**
  * 将数据行在线写入 Anki（自动建牌组、上传媒体、逐行 addNote）
@@ -69,26 +76,27 @@ export default async function writeToAnki({
 
       // ① 勾选的附件字段（Excel 场景）
       for (const f of mediaFields) {
-        const v = (noteFields[f] || "").trim();
-        if (!v) continue;
-        const base = v.split(/[\/\\]/).pop() ?? v;
-        if (uploaded.has(base)) {
-          noteFields[f] = mediaRef(base);
-          continue;
-        }
-        const b64 = await getMediaBase64(v, mediaLib);
-        if (!b64) {
-          if (!warnedMedia.has(base)) {
-            log(
-              `字段[${f}]的媒体 "${v}" 未找到，请先在左侧上传该文件，暂跳过`,
-              "warn",
-            );
-            warnedMedia.add(base);
+        const raw = (noteFields[f] || "").trim();
+        if (!raw) continue;
+        const name = normalizeMediaName(raw);
+        const key = resolveMediaName(name, mediaLib);
+        if (key) {
+          if (!uploaded.has(key)) {
+            const b64 = await getMediaBase64(key, mediaLib);
+            if (b64) mediaToStore.push({ filename: key, data: b64 });
           }
+          noteFields[f] = mediaRef(key);
           continue;
         }
-        mediaToStore.push({ filename: base, data: b64 });
-        noteFields[f] = mediaRef(base);
+        // 值不是媒体文件名（如选项字母“C”、纯文本）→ 保留原文，交给②自动识别
+        if (!isMediaName(name) || /\s/.test(name)) continue;
+        if (!warnedMedia.has(name)) {
+          log(
+            `字段[${f}]的媒体 "${raw}" 未找到，请先在左侧上传该文件，暂跳过`,
+            "warn",
+          );
+          warnedMedia.add(name);
+        }
       }
 
       // ② 自动识别字段里出现的媒体文件名（手动录入场景，无需勾选）
