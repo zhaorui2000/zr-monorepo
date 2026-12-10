@@ -2,7 +2,7 @@
 
 // ---------------------------------------------------------------------------
 // 错题图片下载
-// 保存到桌面：~/Desktop/粉笔/q{题号}_img{序号}.{ext}
+// 保存到桌面：~/Desktop/粉笔/q{题号}_img{序号}.{ext}（解析图片为 q{题号}_sol_img{序号}.{ext}）
 // 下载后做内容类型 + 字节 + 魔数校验，避免把拦截页/空文件当成图片
 // ---------------------------------------------------------------------------
 
@@ -39,8 +39,9 @@ function extFrom(src, contentType) {
 }
 
 // 校验是否为真实图片二进制
+// 注意：解析里的公式小图可能只有一两百字节，不能用较大的字节下限
 function looksLikeImage(buf) {
-  if (!buf || buf.length < 200) return false;
+  if (!buf || buf.length < 30) return false;
   const hex = buf.slice(0, 4).toString('hex');
   return (
     hex.startsWith('89504e47') || // PNG
@@ -50,9 +51,32 @@ function looksLikeImage(buf) {
   );
 }
 
+// 下载并校验单张图片，失败返回 null
+async function fetchImage(context, src) {
+  const url = normalizeUrl(src);
+  if (!url) return null;
+  let res;
+  try {
+    res = await context.request.get(url, { timeout: 20000 });
+  } catch (e) {
+    return null;
+  }
+  if (res.status() !== 200) return null;
+  const ct = res.headers()['content-type'] || '';
+  if (!/image\//i.test(ct)) return null;
+  let buf;
+  try {
+    buf = await res.body();
+  } catch (e) {
+    return null;
+  }
+  if (!looksLikeImage(buf)) return null;
+  return { buf, ct };
+}
+
 /**
- * 下载一组错题的图片
- * @returns {{dir:string, filenames:Array<string[]>, totalSaved:number}}
+ * 下载一组错题的图片（含解析图片）
+ * @returns {{dir:string, filenames:Array<Array<string|null>>, totalSaved:number, solutionSaved:number}}
  */
 async function downloadQuestionImages(context, questions) {
   const dir = DESKTOP_IMG_ROOT;
@@ -60,43 +84,36 @@ async function downloadQuestionImages(context, questions) {
 
   const allFilenames = [];
   let totalSaved = 0;
+  let solutionSaved = 0;
 
   for (let qi = 0; qi < questions.length; qi++) {
     const question = questions[qi];
     const saved = [];
     const srcs = (question && question.images) || [];
     for (let oi = 0; oi < srcs.length; oi++) {
-      const url = normalizeUrl(srcs[oi]);
-      if (!url) { saved.push(null); continue; }
-      let res;
-      try {
-        res = await context.request.get(url, { timeout: 20000 });
-      } catch (e) {
-        saved.push(null);
-        continue;
-      }
-      if (res.status() !== 200) { saved.push(null); continue; }
-      const ct = res.headers()['content-type'] || '';
-      if (!/image\//i.test(ct)) { saved.push(null); continue; }
-      let buf;
-      try {
-        buf = await res.body();
-      } catch (e) {
-        saved.push(null);
-        continue;
-      }
-      if (!looksLikeImage(buf)) { saved.push(null); continue; }
-
-      const ext = extFrom(srcs[oi], ct);
+      const got = await fetchImage(context, srcs[oi]);
+      if (!got) { saved.push(null); continue; }
+      const ext = extFrom(srcs[oi], got.ct);
       const filename = `q${qi + 1}_img${oi + 1}.${ext}`;
-      fs.writeFileSync(path.join(dir, filename), buf);
+      fs.writeFileSync(path.join(dir, filename), got.buf);
       totalSaved += 1;
       saved.push(filename);
     }
     allFilenames.push(saved);
+
+    // 解析图片：q{题号}_sol_img{序号}，失败的序号留空不顺延，方便和解析里的出现顺序对应
+    const solSrcs = (question && question.solutionImages) || [];
+    for (let si = 0; si < solSrcs.length; si++) {
+      const got = await fetchImage(context, solSrcs[si]);
+      if (!got) continue;
+      const ext = extFrom(solSrcs[si], got.ct);
+      fs.writeFileSync(path.join(dir, `q${qi + 1}_sol_img${si + 1}.${ext}`), got.buf);
+      totalSaved += 1;
+      solutionSaved += 1;
+    }
   }
 
-  return { dir, filenames: allFilenames, totalSaved };
+  return { dir, filenames: allFilenames, totalSaved, solutionSaved };
 }
 
 module.exports = { downloadQuestionImages, DESKTOP_IMG_ROOT };

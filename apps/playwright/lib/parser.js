@@ -157,10 +157,14 @@ function parseWrongQuestions(solution, staticData) {
     images.push(...extractImages(item.content));
     for (const text of optionTexts) images.push(...extractImages(text));
 
+    // 解析里的图片（解析示意图、公式小图）单独收集，同题内相同地址只保留一份
+    const solutionImages = [...new Set(extractImages(item.solution))];
+
     questions.push({
       stem: questionToText(item, materialMap, node.materialKeys),
       options,
       images,
+      solutionImages,
     });
   }
 

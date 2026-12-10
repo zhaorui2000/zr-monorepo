@@ -91,10 +91,15 @@ async function exportExercise(context, exam, { outPath, filename } = {}) {
   // 下载错题图片到桌面「粉笔」目录，文本里直接用图片文件名标记对应关系
   let imageDir = null;
   let totalImages = 0;
-  if (result.questions.some((q) => q.images && q.images.length)) {
+  let solutionImages = 0;
+  const hasImages = result.questions.some(
+    (q) => (q.images && q.images.length) || (q.solutionImages && q.solutionImages.length)
+  );
+  if (hasImages) {
     const dl = await downloadQuestionImages(context, result.questions);
     imageDir = dl.dir;
     totalImages = dl.totalSaved;
+    solutionImages = dl.solutionSaved;
     result.questions = result.questions.map((q, i) => applyImageRefs(q, dl.filenames[i]));
   }
 
@@ -106,9 +111,9 @@ async function exportExercise(context, exam, { outPath, filename } = {}) {
   log(`题目总数：${result.total}，答错：${result.wrongCount}，未作答：${result.unansweredCount}`);
   log(`已导出错题：${result.questions.length} 题 -> ${path.resolve(file)}`);
   if (imageDir) {
-    log(`已保存图片：${totalImages} 张 -> ${imageDir}`);
+    log(`已保存图片：${totalImages} 张（其中解析图片 ${solutionImages} 张，命名 q{题号}_sol_img{序号}）-> ${imageDir}`);
   } else {
-    log(`本次错题中没有图片（图片保存在：${DESKTOP_IMG_ROOT}）`);
+    log(`本次错题及解析中没有图片（图片保存在：${DESKTOP_IMG_ROOT}）`);
   }
   if (result.questions.length) {
     log('------ 预览 ------');
