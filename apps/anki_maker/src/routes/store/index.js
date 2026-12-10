@@ -15,10 +15,16 @@ export const models = atom(
   /** @type {{ name: string, fields: string[] }[]} */ ([]),
 );
 export const decks = atom(/** @type {string[]} */ ([]));
-/** 在线模式选中的模型名 */
-export const selModel = atom("");
-/** 在线模式选中的默认牌组 */
-export const selDeck = atom("");
+/** 在线模式选中的模型名（持久化，下次打开恢复） */
+export const selModel = persistentAtom("ankiMaker-selModel", "", {
+  encode: String,
+  decode: String,
+});
+/** 在线模式选中的默认牌组（持久化，下次打开恢复） */
+export const selDeck = persistentAtom("ankiMaker-selDeck", "", {
+  encode: String,
+  decode: String,
+});
 
 // 离线配置（持久化）
 export const offModel = persistentAtom("ankiMaker-offModel", "", {
@@ -63,8 +69,24 @@ export const deckName = computed(
     online ? selDeck || "未分类" : offDeck.trim() || "未分类",
 );
 
-/** 标记为附件字段的字段名 */
-export const mediaFields = atom(/** @type {Set<string>} */ (new Set()));
+/** 标记为附件字段的字段名（持久化，下次打开恢复） */
+export const mediaFields = persistentAtom(
+  "ankiMaker-mediaFields",
+  /** @type {Set<string>} */ (new Set()),
+  {
+    encode: (v) => JSON.stringify([...v]),
+    decode: (s) => {
+      try {
+        const arr = JSON.parse(s);
+        return new Set(
+          Array.isArray(arr) ? arr.filter((x) => typeof x === "string") : [],
+        );
+      } catch {
+        return new Set();
+      }
+    },
+  },
+);
 /** 解析后的数据行 */
 export const rows = atom(/** @type {Record<string, string>[]} */ ([]));
 /** 待编辑行：预览「编辑」送入手动录入页的数据（seq 区分连续编辑） */

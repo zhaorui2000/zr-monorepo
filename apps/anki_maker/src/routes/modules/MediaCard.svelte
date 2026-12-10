@@ -7,6 +7,8 @@
 
   // 字段变化时裁剪已失效的附件标记（保留已录入数据）
   $effect(() => {
+    // 字段列表为空（未扫描/未填字段）时不裁剪，避免清掉刚恢复的缓存勾选
+    if (!$fields.length) return;
     const valid = new Set($fields);
     const current = $mediaFields;
     const pruned = new Set([...current].filter((f) => valid.has(f)));
