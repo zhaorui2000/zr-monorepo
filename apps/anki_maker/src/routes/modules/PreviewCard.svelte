@@ -2,7 +2,7 @@
   import Button from "@zr/ui/Button";
   import Card from "@zr/ui/Card";
   import Table from "@zr/ui/Table";
-  import { rows } from "../store/index.js";
+  import { log, requestEdit, rows } from "../store/index.js";
 
   const MAX_DISPLAY = 200;
 
@@ -12,6 +12,16 @@
   /** @param {number} index */
   function deleteRow(index) {
     rows.set($rows.filter((_, i) => i !== index));
+  }
+
+  /**
+   * 编辑一行：送入手动录入页，并从预览移除
+   * @param {number} index
+   */
+  function editRow(index) {
+    requestEdit($rows[index]);
+    rows.set($rows.filter((_, i) => i !== index));
+    log("已把该行送入「手动录入」，修改后点「添加到预览」重新加入", "info");
   }
 </script>
 
@@ -27,7 +37,7 @@
           {#each headers as h (h)}
             <th>{h}</th>
           {/each}
-          <th class="w-16">操作</th>
+          <th class="w-28">操作</th>
         </tr>
       {/snippet}
       {#snippet tbody()}
@@ -39,7 +49,10 @@
               </td>
             {/each}
             <td>
-              <Button ghost size="xs" onclick={() => deleteRow(i)}>删除</Button>
+              <div class="flex gap-1">
+                <Button ghost size="xs" onclick={() => editRow(i)}>编辑</Button>
+                <Button ghost size="xs" onclick={() => deleteRow(i)}>删除</Button>
+              </div>
             </td>
           </tr>
         {/each}

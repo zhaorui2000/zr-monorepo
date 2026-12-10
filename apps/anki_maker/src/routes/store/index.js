@@ -67,6 +67,18 @@ export const deckName = computed(
 export const mediaFields = atom(/** @type {Set<string>} */ (new Set()));
 /** 解析后的数据行 */
 export const rows = atom(/** @type {Record<string, string>[]} */ ([]));
+/** 待编辑行：预览「编辑」送入手动录入页的数据（seq 区分连续编辑） */
+export const editRequest = atom(
+  /** @type {{ row: Record<string, string>, seq: number } | null} */ (null),
+);
+let editSeq = 0;
+/**
+ * 请求编辑一行：数据送入手动录入页
+ * @param {Record<string, string>} row
+ */
+export function requestEdit(row) {
+  editRequest.set({ row, seq: ++editSeq });
+}
 /** 最近一次数据来源文件名 */
 export const fileName = atom("");
 /** 媒体库：文件名 -> File */

@@ -3,8 +3,14 @@
   import Tabs from "@zr/ui/Tabs";
   import BatchEntry from "./BatchEntry.svelte";
   import ManualEntry from "./ManualEntry.svelte";
+  import { editRequest } from "../store/index.js";
 
   let active = $state("batch");
+
+  // 预览里点了「编辑」就自动切到手动录入
+  $effect(() => {
+    if ($editRequest) active = "manual";
+  });
 </script>
 
 <Card title="④ 录入" border>

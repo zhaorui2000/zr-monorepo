@@ -2,7 +2,14 @@
   import { tick } from "svelte";
   import Button from "@zr/ui/Button";
   import TextArea from "@zr/ui/TextArea";
-  import { deckName, fields, log, mediaLib, rows } from "../store/index.js";
+  import {
+    deckName,
+    editRequest,
+    fields,
+    log,
+    mediaLib,
+    rows,
+  } from "../store/index.js";
 
   /** @type {Record<string, string>} */
   let values = $state({});
@@ -11,6 +18,17 @@
   /** @type {HTMLTextAreaElement | null} */
   let lastEl = null;
   let lastField = "";
+
+  // 从预览「编辑」载入一行数据
+  $effect(() => {
+    const req = $editRequest;
+    if (!req) return;
+    /** @type {Record<string, string>} */
+    const next = {};
+    for (const f of fields.get()) next[f] = req.row[f] ?? "";
+    values = next;
+    status = "已载入该行数据，修改后点「添加到预览」重新加入";
+  });
 
   /**
    * 生成记录聚焦输入区的处理函数（媒体文件名插入的目标）
@@ -79,6 +97,7 @@
 
   function clear() {
     for (const f of $fields) values[f] = "";
+    editRequest.set(null);
     status = "";
   }
 </script>
