@@ -10,6 +10,7 @@
     "check": "svelte-check --tsconfig ./jsconfig.json"
   },
   "devDependencies": {
+    "esbuild": "^0.28.2",
     "svelte-check": "^4.7.9",
     "vite-plugin-singlefile": "^2.3.4"
   },

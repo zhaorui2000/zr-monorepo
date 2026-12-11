@@ -14,7 +14,7 @@
     "@zr/ui": "workspace:*",
     "@zr/utils": "workspace:*",
     "exceljs": "^4.4.0",
-    "jszip": "^3.10.1",
+    "jszip": "^3.10.2",
     "nanostores": "^1.5.5",
     "xlsx": "^0.18.5"
   },
@@ -22,6 +22,6 @@
     "@sveltejs/adapter-static": "^4.0.1",
     "@sveltejs/kit": "^3.5.2",
     "svelte-check": "^4.7.9",
-    "typescript": "^6.0.0"
+    "typescript": "^6.0.3"
   }
 }

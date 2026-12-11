@@ -12,6 +12,6 @@
     "export": "node fenbi.js export"
   },
   "dependencies": {
-    "playwright-core": "1.65.1"
+    "playwright-core": "1.66.0"
   }
 }
