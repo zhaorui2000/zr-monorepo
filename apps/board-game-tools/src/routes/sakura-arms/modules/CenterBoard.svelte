@@ -4,6 +4,8 @@
   import CounterCell from "./CounterCell.svelte";
   import ResetModal from "./ResetModal.svelte";
   import TurnFlowModal from "./TurnFlowModal.svelte";
+  import TokenSettlementBar from "./TokenSettlementBar.svelte";
+  import { flow, openFlow } from "./flowWizard.svelte.js";
   import {
     game,
     history,
@@ -17,8 +19,6 @@
 
   /** @type {{ resetOpen?: boolean }} */
   let { resetOpen = $bindable(false) } = $props();
-
-  let flowOpen = $state(false);
 
   const cherryTotal = $derived(
     $game.players.reduce((sum, p) => sum + p.life + p.equip + p.aura, 0) +
@@ -37,7 +37,7 @@
   function handleSwitchTurn() {
     switchActivePlayer();
     const s = game.get();
-    if (s.turnsPlayed[s.activePlayer] > 1) flowOpen = true;
+    if (s.turnsPlayed[s.activePlayer] > 1) openFlow();
   }
 </script>
 
@@ -46,6 +46,10 @@
   class:is-facing-top={$game.activePlayer === 1}
   data-active-seat={$game.activePlayer}
 >
+  {#if flow.open && flow.step === 1}
+    <!-- 付与结算步：中央整行替换为内联结算条（仍在旋转容器内，朝向自动跟随当前玩家） -->
+    <TokenSettlementBar />
+  {:else}
   <!-- 共享：距 -->
   <div class="w-[46%] min-w-[150px] max-w-[230px] flex-1 sm:w-auto">
     {#each SHARED_RESOURCES.filter((r) => r.key === "distance") as meta (meta.key)}
@@ -95,7 +99,7 @@
           size="md"
           className="rounded-xl text-sm font-bold sm:text-base"
           title="重新打开当前回合的开始流程向导（已结算的集中步会自动跳过）"
-          onclick={() => (flowOpen = true)}
+          onclick={openFlow}
         >
           <Icon
             iconClass="icon-[material-symbols--checklist-rounded] text-xl sm:text-2xl"
@@ -178,10 +182,11 @@
       />
     {/each}
   </div>
+  {/if}
 </div>
 
 <ResetModal bind:open={resetOpen} />
-<TurnFlowModal bind:open={flowOpen} />
+<TurnFlowModal />
 
 <style>
   /* 中央「距 / 全局操作 / 虚」整行随当前行动玩家转向：

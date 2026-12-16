@@ -119,7 +119,7 @@
     {/if}
   </div>
 
-  <div class="flex flex-1 items-center justify-between gap-1">
+  <div class="counter-main flex flex-1 items-center justify-between gap-1">
     <Button
       square
       size="lg"
@@ -179,6 +179,10 @@
     -webkit-user-select: none;
     user-select: none;
     -webkit-touch-callout: none;
+    /* 以卡片自身宽度作为容器查询基准：窄卡片（iPad 竖屏两列）时紧凑化，
+       横屏宽卡片不命中，现有大钮视觉与触控尺寸保持不变。 */
+    container-type: inline-size;
+    container-name: sakura-counter;
   }
   /* 数字本身是拖拽手柄：禁止浏览器触摸滚动/缩放抢占手势 */
   .counter-value.resource-drag-handle {
@@ -186,5 +190,25 @@
   }
   .counter-btn :global(span) {
     line-height: 1;
+  }
+
+  /* 窄卡片（content-box ≤190px，实测竖屏 768/834 宽时为 143/159，
+     横屏 1024+ 时 ≥205）：64px 大钮 + 60px 数字会溢出并与相邻卡片叠压，
+     收缩到 44px 触控钮 + 30px 数字。提高选择器特异性以稳定覆盖 sm: 工具类。 */
+  @container sakura-counter (max-width: 190px) {
+    .counter-cell .counter-main {
+      gap: 0.125rem;
+    }
+    /* .counter-btn 落在 @zr/ui Button 根节点（不带本组件 scoped hash），需 :global 穿透 */
+    .counter-cell :global(.counter-btn) {
+      width: 2.75rem;
+      height: 2.75rem;
+      min-height: 2.75rem;
+      border-radius: 0.75rem;
+    }
+    .counter-cell .counter-value {
+      font-size: 1.875rem;
+      min-width: 1.2em;
+    }
   }
 </style>
