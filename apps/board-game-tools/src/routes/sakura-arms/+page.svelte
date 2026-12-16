@@ -1,0 +1,72 @@
+<script>
+  import { onMount } from "svelte";
+  import PlayerPanel from "./modules/PlayerPanel.svelte";
+  import CenterBoard from "./modules/CenterBoard.svelte";
+  import WinOverlay from "./modules/WinOverlay.svelte";
+  import { game, history, undo } from "./store/index.js";
+
+  // 客户端 hydration 完成标记，供端到端测试区分 SSR 静态 DOM 与可交互状态
+  let hydrated = $state(false);
+  onMount(() => {
+    hydrated = true;
+  });
+
+  // 任一方命归 0 即分出胜负（命有 0 下限，不会出现负数）；
+  // 注意 winner 是「获胜者」座位：玩家1(seat 0)败北时胜者为 seat 1
+  let winner = $derived(
+    $game.players[0].life <= 0 ? 1 : $game.players[1].life <= 0 ? 0 : null,
+  );
+
+  // 胜利弹窗可被「查看棋盘」临时关闭；新的败北出现时会再次弹出
+  let showWin = $state(false);
+  let resetOpen = $state(false);
+
+  $effect(() => {
+    if (winner !== null) showWin = true;
+  });
+
+  function handleWinUndo() {
+    undo();
+  }
+</script>
+
+<svelte:head>
+  <title>散樱乱武计分 · 桌游工具</title>
+</svelte:head>
+
+<h1 class="sr-only">散樱乱武双人计分工具</h1>
+
+<div
+  class="sa-page flex h-full w-full select-none flex-col gap-2 overflow-y-auto p-2 landscape:overflow-hidden sm:gap-3 sm:p-3"
+  data-hydrated={hydrated ? "true" : "false"}
+>
+  <!-- 屏幕上端：玩家 2，整体旋转 180°，供面对面就坐的对面玩家操作 -->
+  <PlayerPanel seat={1} flipped />
+
+  <!-- 中央：双方共享的距 / 虚 与全局操作 -->
+  <CenterBoard bind:resetOpen />
+
+  <!-- 屏幕下端：玩家 1，正向 -->
+  <PlayerPanel seat={0} />
+
+  {#if showWin && winner !== null}
+    <WinOverlay
+      {winner}
+      canUndo={$history.length > 0}
+      onundo={handleWinUndo}
+      onreset={() => {
+        showWin = false;
+        resetOpen = true;
+      }}
+      onclose={() => (showWin = false)}
+    />
+  {/if}
+</div>
+
+<style>
+  /* 平板同屏工具：禁用文本选择与长按系统菜单，滚动条保持隐藏 */
+  .sa-page {
+    -webkit-tap-highlight-color: transparent;
+    -webkit-touch-callout: none;
+  }
+</style>
