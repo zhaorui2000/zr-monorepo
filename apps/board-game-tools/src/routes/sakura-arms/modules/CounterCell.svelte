@@ -1,5 +1,6 @@
 <script>
   import Button from "@zr/ui/Button";
+  import { dragState, beginResourceDrag } from "./dragState.svelte.js";
 
   // --------------------- [ Props ] ---------------------
   /**
@@ -12,6 +13,8 @@
    * @property {number} [max] 上限
    * @property {number} [step] 每次步进量
    * @property {(delta: number) => void} [onstep] 步进回调（delta 为带符号的原始方向值）
+   * @property {string} [resourceKey] 拖拽用全局资源 key（如 p0.life / shared.void），传入后数字可按住拖出、格子可接收拖入
+   * @property {string} [accessibleLabel] 稳定的按钮无障碍名（不随视觉副标题状态变化）
    */
   /** @type {CounterCellProps} */
   let {
@@ -23,7 +26,12 @@
     max = Number.POSITIVE_INFINITY,
     step = 1,
     onstep,
+    resourceKey = "",
+    accessibleLabel = "",
   } = $props();
+
+  /** 加减按钮的稳定无障碍名称 */
+  const controlName = $derived(accessibleLabel || fullLabel || label);
 
   /** 屏蔽平板长按弹出的系统菜单 */
   function preventContextMenu(/** @type {MouseEvent} */ event) {
@@ -71,6 +79,14 @@
 
   $effect(() => clearHoldTimers);
 
+  // --------------------- [ 拖拽高亮派生 ] ---------------------
+  const isDragSource = $derived(
+    resourceKey !== "" && dragState.active && dragState.fromKey === resourceKey,
+  );
+  const isDropTarget = $derived(
+    resourceKey !== "" && dragState.active && dragState.overKey === resourceKey,
+  );
+
   // --------------------- [ 色调映射（完整类名，保证 Tailwind 收录） ] ---------------------
   /** @type {Record<string, string>} */
   const valueToneClass = {
@@ -87,12 +103,17 @@
 </script>
 
 <div
-  class="counter-cell flex h-full min-h-[92px] flex-col justify-between rounded-2xl border border-base-300/70 bg-base-100/90 p-1.5 shadow-sm sm:min-h-[104px] sm:p-2"
+  class="counter-cell relative flex h-full min-h-[104px] flex-col justify-between rounded-2xl border-2 bg-base-100/90 p-2 shadow-sm transition-[transform,box-shadow,border-color,opacity] duration-100 sm:min-h-[118px] sm:p-2.5 {isDropTarget
+    ? dragState.overValid
+      ? 'scale-[1.04] border-success ring-4 ring-success/30'
+      : 'border-error ring-4 ring-error/25'
+    : 'border-base-300/70'} {isDragSource ? 'opacity-40' : ''}"
+  data-resource-key={resourceKey || undefined}
 >
   <div class="flex items-baseline justify-center gap-1 leading-none">
-    <span class="text-base font-black tracking-wide sm:text-lg">{label}</span>
+    <span class="text-lg font-black tracking-wide sm:text-xl">{label}</span>
     {#if fullLabel}
-      <span class="max-w-[5.5em] truncate text-[10px] font-medium opacity-55 sm:text-xs"
+      <span class="max-w-[6em] truncate text-[11px] font-medium opacity-55 sm:text-sm"
         >{fullLabel}</span
       >
     {/if}
@@ -103,9 +124,9 @@
       square
       size="lg"
       color={tone === "neutral" ? undefined : tone}
-      className="counter-btn h-11 w-11 min-h-11 shrink-0 rounded-xl text-3xl font-black sm:h-14 sm:w-14 sm:min-h-14"
+      className="counter-btn h-12 w-12 min-h-12 shrink-0 rounded-xl text-4xl font-black sm:h-16 sm:w-16 sm:min-h-16"
       disabled={minusDisabled}
-      aria-label="{fullLabel || label}减一"
+      aria-label="{controlName}减一"
       onclick={() => handleClick(-1)}
       onpointerdown={() => startHold(-1)}
       onpointerup={clearHoldTimers}
@@ -116,10 +137,18 @@
       −
     </Button>
 
+    <!-- 数字本身是增强型拖拽手柄；所有增减均有等效的 ± 按钮，键盘/读屏可走按钮 -->
+    <!-- svelte-ignore a11y_no_static_element_interactions -->
     <div
-      class="counter-value min-w-[1.6em] text-center text-4xl font-black tabular-nums leading-none sm:text-5xl {valueToneClass[
+      class="counter-value min-w-[1.5em] cursor-grab text-center text-5xl font-black tabular-nums leading-none active:cursor-grabbing sm:text-6xl {valueToneClass[
         tone
       ] ?? valueToneClass.neutral}"
+      class:resource-drag-handle={resourceKey !== ""}
+      title={resourceKey !== "" ? "按住数字可拖到其他资源格（源 −1，目标 +1）" : undefined}
+      onpointerdown={(event) => {
+        if (resourceKey) beginResourceDrag(event, resourceKey, fullLabel || label);
+      }}
+      oncontextmenu={preventContextMenu}
     >
       {value}
     </div>
@@ -128,9 +157,9 @@
       square
       size="lg"
       color={tone === "neutral" ? undefined : tone}
-      className="counter-btn h-11 w-11 min-h-11 shrink-0 rounded-xl text-3xl font-black sm:h-14 sm:w-14 sm:min-h-14"
+      className="counter-btn h-12 w-12 min-h-12 shrink-0 rounded-xl text-4xl font-black sm:h-16 sm:w-16 sm:min-h-16"
       disabled={plusDisabled}
-      aria-label="{fullLabel || label}加一"
+      aria-label="{controlName}加一"
       onclick={() => handleClick(1)}
       onpointerdown={() => startHold(1)}
       onpointerup={clearHoldTimers}
@@ -150,6 +179,10 @@
     -webkit-user-select: none;
     user-select: none;
     -webkit-touch-callout: none;
+  }
+  /* 数字本身是拖拽手柄：禁止浏览器触摸滚动/缩放抢占手势 */
+  .counter-value.resource-drag-handle {
+    touch-action: none;
   }
   .counter-btn :global(span) {
     line-height: 1;

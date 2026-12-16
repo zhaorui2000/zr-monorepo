@@ -3,6 +3,7 @@
   import PlayerPanel from "./modules/PlayerPanel.svelte";
   import CenterBoard from "./modules/CenterBoard.svelte";
   import WinOverlay from "./modules/WinOverlay.svelte";
+  import { dragState } from "./modules/dragState.svelte.js";
   import { game, history, undo } from "./store/index.js";
 
   // 客户端 hydration 完成标记，供端到端测试区分 SSR 静态 DOM 与可交互状态
@@ -60,6 +61,30 @@
       }}
       onclose={() => (showWin = false)}
     />
+  {/if}
+
+  <!-- 拖拽资源时跟随指针的浮动幽灵（不拦截命中检测） -->
+  {#if dragState.active}
+    <div
+      class="drag-ghost pointer-events-none fixed z-[80] -translate-x-1/2 -translate-y-[135%] rounded-2xl border-2 bg-base-100/95 px-4 py-2 text-center shadow-2xl {dragState.overKey &&
+      dragState.overValid
+        ? 'border-success'
+        : dragState.overKey
+          ? 'border-error'
+          : 'border-primary/60'}"
+      style="left: {dragState.x}px; top: {dragState.y}px;"
+    >
+      <div class="whitespace-nowrap text-lg font-black leading-tight">
+        转移「{dragState.fromLabel}」
+      </div>
+      <div class="text-xs font-bold opacity-65">
+        {dragState.overKey
+          ? dragState.overValid
+            ? "松手放入目标格"
+            : "不能放到该区域（不可跨玩家或已到上限）"
+          : "拖到目标资源格后松手"}
+      </div>
+    </div>
   {/if}
 </div>
 

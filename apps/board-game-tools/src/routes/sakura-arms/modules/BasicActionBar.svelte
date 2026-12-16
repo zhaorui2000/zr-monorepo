@@ -25,7 +25,7 @@
     {@const available = action.canRun($game, seat)}
     <Button
       size="sm"
-      className="h-auto min-h-12 touch-manipulation select-none flex-col gap-0 rounded-xl px-0 py-1 sm:min-h-14"
+      className="h-auto min-h-14 touch-manipulation select-none flex-col gap-0 rounded-xl px-0 py-1 sm:min-h-16"
       color={available ? "neutral" : undefined}
       outline={!available}
       disabled={!available}
@@ -34,8 +34,8 @@
       onclick={() => runBasicAction(seat, action.id)}
       oncontextmenu={preventContextMenu}
     >
-      <span class="text-base font-black leading-tight sm:text-lg">{action.label}</span>
-      <span class="hidden text-[9px] leading-tight opacity-60 sm:block">
+      <span class="text-lg font-black leading-tight sm:text-xl">{action.label}</span>
+      <span class="hidden text-[10px] leading-tight opacity-60 sm:block sm:text-xs">
         {ACTION_HINTS[action.id] ?? ""}
       </span>
     </Button>

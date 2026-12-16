@@ -44,6 +44,7 @@
         value={player[meta.key]}
         min={0}
         max={meta.max}
+        resourceKey="p{seat}.{meta.key}"
         onstep={(delta) => changePlayerResource(seat, meta.key, delta)}
       />
     {/each}
@@ -52,12 +53,14 @@
   <!-- 中：玩家身份 + 开始阶段集中力 + 五种基本动作 -->
   <div class="flex min-w-0 flex-col justify-center gap-1.5 sm:gap-2">
     <div class="flex flex-wrap items-center justify-center gap-1.5">
-      <span class="text-lg font-black tracking-wide sm:text-2xl">玩家 {seat + 1}</span>
-      <Badge color={isFirst ? "secondary" : "neutral"} size="sm">
+      <span class="text-xl font-black tracking-wide sm:text-[1.7rem] sm:leading-tight"
+        >玩家 {seat + 1}</span
+      >
+      <Badge color={isFirst ? "secondary" : "neutral"} size="md">
         {isFirst ? "先手" : "后手"}
       </Badge>
       {#if isActive}
-        <Badge color="primary" size="sm" className="animate-pulse">当前回合</Badge>
+        <Badge color="primary" size="md" className="animate-pulse">当前回合</Badge>
       {/if}
     </div>
 
@@ -65,7 +68,7 @@
       color="warning"
       size="lg"
       block
-      className="concentrate-btn min-h-12 rounded-2xl text-base font-black sm:min-h-14 sm:text-xl"
+      className="concentrate-btn min-h-14 rounded-2xl text-lg font-black sm:min-h-16 sm:text-2xl"
       outline={!isActive}
       onclick={() => gainConcentration(seat)}
       title="开始阶段规定处理：获得 1 点集中力（上限 2）；畏缩时改为解除畏缩"

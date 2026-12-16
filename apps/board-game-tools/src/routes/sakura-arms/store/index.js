@@ -29,8 +29,12 @@ export const STORAGE_KEY = "sakura-arms-game-v1";
  * @property {[PlayerState, PlayerState]} players 座位 0=屏幕下端玩家，1=屏幕上端玩家
  * @property {number} distance 距（双方共享）
  * @property {number} void 虚（双方共享的废弃结晶区）
+ * @property {number} closeDistance 达人距（近身距离阈值，默认 2，可被卡牌效果临时调整）
  * @property {0|1} activePlayer 当前回合玩家座位
  * @property {0|1} firstPlayer 本局先手座位
+ * @property {number} turnCount 全局回合序号（先手第 1 回合=1，每次切换 +1）
+ * @property {[number, number]} turnsPlayed 两位玩家各自已进入的个人回合序号（含当前回合，初始 1/0 或 0/1）
+ * @property {[number | null, number | null]} focusResolvedTurns 按座位记录集中开始步骤已结算的全局回合号（向导重开幂等用；切回合后旧号自然不匹配）
  */
 
 /**
@@ -120,8 +124,13 @@ export function createInitialState(firstPlayer = 0) {
     players: [createPlayer(first, 0), createPlayer(first, 1)],
     distance: DISTANCE_INIT,
     void: 0,
+    closeDistance: CLOSE_DISTANCE,
     activePlayer: first,
     firstPlayer: first,
+    turnCount: 1,
+    // 先手正处于自己的第 1 回合，后手尚未进入（切换后变为 1）
+    turnsPlayed: first === 0 ? [1, 0] : [0, 1],
+    focusResolvedTurns: [null, null],
   };
 }
 
@@ -161,7 +170,43 @@ function normalizeState(raw) {
     }
     init.distance = clampNumber(parsed.distance, init.distance, 0, DISTANCE_MAX);
     init.void = clampNumber(parsed.void, init.void, 0, CHERRY_TOTAL);
+    init.closeDistance = clampNumber(
+      parsed.closeDistance,
+      init.closeDistance,
+      0,
+      DISTANCE_MAX,
+    );
     init.activePlayer = parsed.activePlayer === 1 ? 1 : 0;
+    init.turnCount = clampNumber(parsed.turnCount, init.turnCount, 1, 9999);
+    if (Array.isArray(parsed.turnsPlayed) && parsed.turnsPlayed.length === 2) {
+      init.turnsPlayed = [
+        clampNumber(parsed.turnsPlayed[0], init.turnsPlayed[0], 0, 9999),
+        clampNumber(parsed.turnsPlayed[1], init.turnsPlayed[1], 0, 9999),
+      ];
+    }
+    // 一致性兜底：当前行动玩家必然已进入自己的当前回合（序号至少为 1）
+    if (init.turnsPlayed[init.activePlayer] < 1) {
+      init.turnsPlayed[init.activePlayer] = 1;
+    }
+    // 集中步结算标记按座位分别校验；兼容旧版单值 focusResolvedTurn（迁移给当时的行动玩家）
+    const frt = parsed.focusResolvedTurns;
+    if (Array.isArray(frt) && frt.length === 2) {
+      // 显式两元素字面量，保证推断为 [number | null, number | null] 元组
+      init.focusResolvedTurns = [
+        typeof frt[0] === "number" && frt[0] >= 1 && frt[0] <= init.turnCount
+          ? Math.floor(frt[0])
+          : null,
+        typeof frt[1] === "number" && frt[1] >= 1 && frt[1] <= init.turnCount
+          ? Math.floor(frt[1])
+          : null,
+      ];
+    } else if (
+      typeof parsed.focusResolvedTurn === "number" &&
+      parsed.focusResolvedTurn >= 1 &&
+      parsed.focusResolvedTurn <= init.turnCount
+    ) {
+      init.focusResolvedTurns[init.activePlayer] = Math.floor(parsed.focusResolvedTurn);
+    }
     return init;
   } catch {
     return fallback;
@@ -266,8 +311,8 @@ export const BASIC_ACTIONS = [
   {
     id: "forward",
     label: "前进",
-    hint: "距 → 我方装；仅距 > 2 时可用，近身距离下由「脱离」替代",
-    canRun: (s, seat) => s.distance > CLOSE_DISTANCE && canMove(s, "distance", "equip", seat),
+    hint: "距 → 我方装；仅非近身（距 > 达人距）时可用，近身距离下由「脱离」替代",
+    canRun: (s, seat) => s.distance > s.closeDistance && canMove(s, "distance", "equip", seat),
     run: (d, seat) => moveOne(d, "distance", "equip", seat),
   },
   {
@@ -294,8 +339,8 @@ export const BASIC_ACTIONS = [
   {
     id: "withdraw",
     label: "脱离",
-    hint: "虚 → 距；近身距离（距 ≤ 2）时代替「前进」",
-    canRun: (s, seat) => s.distance <= CLOSE_DISTANCE && canMove(s, "void", "distance", seat),
+    hint: "虚 → 距；近身距离（距 ≤ 达人距，默认 2）时代替「前进」",
+    canRun: (s, seat) => s.distance <= s.closeDistance && canMove(s, "void", "distance", seat),
     run: (d, seat) => moveOne(d, "void", "distance", seat),
   },
 ];
@@ -334,6 +379,91 @@ export function changeSharedResource(key, delta) {
 }
 
 /**
+ * 调整达人距（近身阈值，默认 2；卡牌效果可能使其 ±1）。
+ * @param {number} delta
+ */
+export function changeCloseDistance(delta) {
+  const current = game.get().closeDistance;
+  const next = clamp(current + delta, 0, DISTANCE_MAX);
+  if (next === current) return false;
+  commit((d) => {
+    d.closeDistance = next;
+  });
+  return true;
+}
+
+// --------------------- [ 跨区域拖拽转移 ] ---------------------
+/**
+ * 资源格全局 key 编码：
+ * - 玩家区域：`p0.aura` / `p1.focus` / `p0.life` / `p0.equip`
+ * - 共享区域：`shared.distance` / `shared.void`
+ * @param {string} key
+ * @returns {{ scope: "player"; seat: 0|1; resource: "aura"|"focus"|"life"|"equip" } | { scope: "shared"; seat: -1; resource: "distance"|"void" } | null}
+ */
+export function parseResourceKey(key) {
+  if (typeof key !== "string") return null;
+  const [area, resource] = key.split(".");
+  if (area === "shared") {
+    if (resource === "distance" || resource === "void") {
+      return { scope: "shared", seat: -1, resource };
+    }
+    return null;
+  }
+  if (area === "p0" || area === "p1") {
+    if (
+      resource === "aura" ||
+      resource === "focus" ||
+      resource === "life" ||
+      resource === "equip"
+    ) {
+      return { scope: "player", seat: area === "p0" ? 0 : 1, resource };
+    }
+  }
+  return null;
+}
+
+/**
+ * 拖拽转移是否合法：源区域有至少 1 个单位、目标区域未到上限；
+ * 两位玩家的私有区域之间不允许跨玩家拖拽（共享的距/虚可与任意区域互通）。
+ * @param {string} fromKey
+ * @param {string} toKey
+ */
+export function canTransferResource(fromKey, toKey) {
+  const from = parseResourceKey(fromKey);
+  const to = parseResourceKey(toKey);
+  if (!from || !to || fromKey === toKey) return false;
+  if (from.scope === "player" && to.scope === "player" && from.seat !== to.seat) {
+    return false;
+  }
+  const s = game.get();
+  const fromValue = getArea(s, from.resource, from.seat);
+  const toValue = getArea(s, to.resource, to.seat);
+  const toMax = to.resource === "focus" ? FOCUS_MAX : AREA_MAX[to.resource];
+  return fromValue > 0 && toValue < toMax;
+}
+
+/**
+ * 把 1 个单位从一个资源格拖到另一个资源格（源 −1、目标 +1）。
+ * 一次提交完成，撤销时整体回滚。非法路径返回 false。
+ * @param {string} fromKey
+ * @param {string} toKey
+ */
+export function transferResource(fromKey, toKey) {
+  if (!canTransferResource(fromKey, toKey)) return false;
+  const from = /** @type {NonNullable<ReturnType<typeof parseResourceKey>>} */ (
+    parseResourceKey(fromKey)
+  );
+  const to = /** @type {NonNullable<ReturnType<typeof parseResourceKey>>} */ (
+    parseResourceKey(toKey)
+  );
+  commit((d) => {
+    setArea(d, from.resource, from.seat, getArea(d, from.resource, from.seat) - 1);
+    setArea(d, to.resource, to.seat, getArea(d, to.resource, to.seat) + 1);
+  });
+  return true;
+}
+
+/**
  * 切换某玩家的状态标记（当前为畏缩，未来支持 STATUS_DEFS 中全部状态）。
  * @param {number} seat
  * @param {string} statusId
@@ -350,6 +480,8 @@ export function toggleStatus(seat, statusId) {
  * 开始阶段规定处理 ⅰ：回合玩家获得 1 点集中力。
  * 官方规则：若处于畏缩状态，获得集中力的处理被「解除畏缩」替代，
  * 即使集中力已满 2 也只解除畏缩。
+ * 不做「本回合已结算」硬拦截：双人同屏工具允许自由手动调整；
+ * 结算后按座位写入 focusResolvedTurns，供向导重开时幂等跳过。
  * @param {number} seat
  * @returns {"gained"|"fear-cleared"|"capped"}
  */
@@ -358,12 +490,20 @@ export function gainConcentration(seat) {
   if (player.statuses.fear) {
     commit((d) => {
       d.players[seat].statuses.fear = false;
+      d.focusResolvedTurns[seat] = d.turnCount;
     });
     return "fear-cleared";
   }
-  if (player.focus >= FOCUS_MAX) return "capped";
+  if (player.focus >= FOCUS_MAX) {
+    // 满集中时本步处理仍视为完成（官方：获得被数量上限钳制），标记后向导不再重复出现按钮
+    commit((d) => {
+      d.focusResolvedTurns[seat] = d.turnCount;
+    });
+    return "capped";
+  }
   commit((d) => {
     d.players[seat].focus = Math.min(FOCUS_MAX, d.players[seat].focus + 1);
+    d.focusResolvedTurns[seat] = d.turnCount;
   });
   return "gained";
 }
@@ -380,10 +520,16 @@ export function runBasicAction(seat, actionId) {
   return true;
 }
 
-/** 切换当前回合玩家（不自动结算任何阶段效果） */
+/**
+ * 切换当前回合玩家并推进回合计数（不自动结算任何阶段效果；
+ * 回合开始流程弹窗由 UI 层在切换后唤起）。
+ */
 export function switchActivePlayer() {
   commit((d) => {
-    d.activePlayer = d.activePlayer === 0 ? 1 : 0;
+    const next = d.activePlayer === 0 ? 1 : 0;
+    d.activePlayer = /** @type {0|1} */ (next);
+    d.turnCount += 1;
+    d.turnsPlayed[next] += 1;
   });
 }
 
