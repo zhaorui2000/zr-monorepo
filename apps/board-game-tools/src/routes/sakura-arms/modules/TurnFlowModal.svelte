@@ -14,9 +14,10 @@
   const seat = $derived($game.activePlayer);
   const player = $derived($game.players[seat]);
 
-  // 兜底关闭路径：点击 daisyUI 遮罩（modal-backdrop 是切换 checkbox 的 label）
-  // 会把 flow.modalOpen 直接 bind 写成 false。若流程仍停在弹窗步骤（0/2/3），
-  // 将其视为「取消」并复位整个流程；付与步（step===1）的显隐由内联结算条负责，不在此处理。
+  // 防误触：Model 已传 fullScreenCloseAble={false}，不再渲染点击遮罩即切换 checkbox
+  // 的 modal-backdrop label，点弹窗外空白不会关闭向导（只能走底部「取消」或步骤按钮）。
+  // 此 effect 仅作兜底：若 flow.modalOpen 仍被其他路径写成 false 且流程停在弹窗步骤
+  // （0/2/3），将其视为「取消」并复位整个流程；付与步（step===1）由内联结算条负责。
   $effect(() => {
     if (!flow.modalOpen && flow.open && flow.step !== 1) closeFlow();
   });
@@ -58,6 +59,7 @@
 -->
 <Model
   bind:isShow={flow.modalOpen}
+  fullScreenCloseAble={false}
   className="w-11/12 max-w-lg {seat === 1 ? 'rotate-180' : ''}"
 >
   {#snippet title()}

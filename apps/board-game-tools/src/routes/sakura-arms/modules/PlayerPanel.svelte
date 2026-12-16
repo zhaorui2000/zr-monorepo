@@ -1,5 +1,4 @@
 <script>
-  import Button from "@zr/ui/Button";
   import Badge from "@zr/ui/Badge";
   import CounterCell from "./CounterCell.svelte";
   import StatusBar from "./StatusBar.svelte";
@@ -8,7 +7,6 @@
     game,
     PLAYER_RESOURCES,
     changePlayerResource,
-    gainConcentration,
   } from "../store/index.js";
 
   // --------------------- [ Props ] ---------------------
@@ -23,7 +21,6 @@
   const isActive = $derived($game.activePlayer === seat);
   const isFirst = $derived($game.firstPlayer === seat);
   const defeated = $derived(player.life <= 0);
-  const fearActive = $derived(player.statuses.fear === true);
 </script>
 
 <section
@@ -50,7 +47,9 @@
     {/each}
   </div>
 
-  <!-- 中：玩家身份 + 开始阶段集中力 + 五种基本动作 -->
+  <!-- 中：玩家身份 + 五种基本动作。
+       开始阶段的集中/畏缩结算不在此放重复大按钮：集中用左侧计数器步进，
+       畏缩用右侧状态卡切换；第 3 回合起的规则化结算由回合流程向导承接。 -->
   <div class="flex min-w-0 flex-col justify-center gap-1.5 sm:gap-2">
     <div class="flex flex-wrap items-center justify-center gap-1.5">
       <span class="text-xl font-black tracking-wide sm:text-[1.7rem] sm:leading-tight"
@@ -63,18 +62,6 @@
         <Badge color="primary" size="md" className="animate-pulse">当前回合</Badge>
       {/if}
     </div>
-
-    <Button
-      color="warning"
-      size="lg"
-      block
-      className="concentrate-btn min-h-14 rounded-2xl text-lg font-black sm:min-h-16 sm:text-2xl"
-      outline={!isActive}
-      onclick={() => gainConcentration(seat)}
-      title="开始阶段规定处理：获得 1 点集中力（上限 2）；畏缩时改为解除畏缩"
-    >
-      {fearActive ? "畏缩中 · 点按解除（不获得集中力）" : "开始阶段 · 获得集中力"}
-    </Button>
 
     <BasicActionBar {seat} />
   </div>

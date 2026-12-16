@@ -23,7 +23,7 @@
     timers = [];
   }
 
-  // 弹窗关闭（含动画中途点遮罩）时清理定时器并复位动画状态
+  // 弹窗关闭（点「取消」或选定先手后）时清理定时器并复位动画状态
   $effect(() => {
     if (!open) {
       clearTimers();
@@ -79,7 +79,7 @@
   }
 </script>
 
-<Model bind:isShow={open} className="w-11/12 max-w-lg">
+<Model bind:isShow={open} fullScreenCloseAble={false} className="w-11/12 max-w-lg">
   {#snippet title()}
     重新开局
   {/snippet}
@@ -174,6 +174,16 @@
         </div>
       {/each}
     </div>
+
+    <!-- 遮罩点击已禁用（防误触），这里是唯一的放弃重置出口 -->
+    <Button
+      ghost
+      block
+      className="mt-1 rounded-xl text-base font-bold"
+      onclick={() => (open = false)}
+    >
+      取消，继续当前对局
+    </Button>
   </div>
 </Model>
 
