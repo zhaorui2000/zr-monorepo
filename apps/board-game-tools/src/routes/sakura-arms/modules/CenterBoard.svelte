@@ -43,6 +43,8 @@
 
 <div
   class="center-board flex flex-wrap items-stretch justify-center gap-2 rounded-3xl border border-base-300/60 bg-base-200/70 p-2 shadow-sm [&_button]:touch-manipulation [&_button]:select-none sm:flex-nowrap sm:gap-3 sm:p-3"
+  class:is-facing-top={$game.activePlayer === 1}
+  data-active-seat={$game.activePlayer}
 >
   <!-- 共享：距 -->
   <div class="w-[46%] min-w-[150px] max-w-[230px] flex-1 sm:w-auto">
@@ -180,3 +182,23 @@
 
 <ResetModal bind:open={resetOpen} />
 <TurnFlowModal bind:open={flowOpen} />
+
+<style>
+  /* 中央「距 / 全局操作 / 虚」整行随当前行动玩家转向：
+     seat 0＝屏下玩家 1 时正向；seat 1＝屏上玩家 2 时整体旋转 180°，与上端面板朝向一致。
+     两个弹窗组件是 .center-board 之外的兄弟节点，朝向由 TurnFlowModal 自行绑定，不会被二次旋转。 */
+  .center-board {
+    transform-origin: 50% 50%;
+    transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .center-board.is-facing-top {
+    transform: rotate(180deg);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .center-board {
+      transition: none;
+    }
+  }
+</style>

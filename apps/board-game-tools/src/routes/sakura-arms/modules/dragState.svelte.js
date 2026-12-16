@@ -32,6 +32,9 @@ let pendingLabel = "";
  */
 export function beginResourceDrag(event, key, label) {
   if (event.button !== 0 && event.pointerType === "mouse") return;
+  // 从手势起点阻止浏览器原生划词/文本拖拽：部分 iPad WebView 仅靠 CSS user-select
+  // 仍会在移动过程中框选页面文字。数字手柄本身没有 click 语义，拦截 pointerdown 默认行为安全。
+  event.preventDefault();
   pendingKey = key;
   pendingLabel = label;
   startX = event.clientX;
@@ -52,6 +55,8 @@ function handleMove(event) {
     dragState.active = true;
     dragState.fromKey = pendingKey;
     dragState.fromLabel = pendingLabel;
+    // 清掉越过阈值前浏览器可能已经建立的原生选区（双保险，配合全页 user-select:none）
+    window.getSelection?.()?.removeAllRanges?.();
   }
   // 阻止触摸滚动/缩放手势接管本次拖拽
   event.preventDefault();

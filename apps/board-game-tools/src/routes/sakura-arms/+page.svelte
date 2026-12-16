@@ -89,9 +89,17 @@
 </div>
 
 <style>
-  /* 平板同屏工具：禁用文本选择与长按系统菜单，滚动条保持隐藏 */
-  .sa-page {
-    -webkit-tap-highlight-color: transparent;
+  /* 平板同屏工具：页面内「所有」元素（含数字、弹窗、按钮文字）一律禁止文本选择，
+     避免按住数字拖拽转移资源时浏览器原生划词、整页蓝框全选。
+     直接命中每个元素而不是只靠根节点继承，兼容部分 iPad WebView 的 user-select 继承差异；
+     同时屏蔽 iOS 长按呼叫菜单与点按高亮。 */
+  .sa-page,
+  .sa-page :global(*),
+  .sa-page :global(*)::before,
+  .sa-page :global(*)::after {
+    -webkit-user-select: none;
+    user-select: none;
     -webkit-touch-callout: none;
+    -webkit-tap-highlight-color: transparent;
   }
 </style>

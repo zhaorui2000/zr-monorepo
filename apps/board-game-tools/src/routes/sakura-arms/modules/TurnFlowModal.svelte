@@ -11,7 +11,7 @@
   const player = $derived($game.players[seat]);
   const voidValue = $derived($game.void);
 
-  /** 当前向导步骤：0 集中 / 1 付与 / 2 重铸 / 3 抽牌 / 4 行动结束 */
+  /** 当前向导步骤：0 集中 / 1 付与 / 2 重铸 / 3 抽牌（抽牌即末步，确认后直接完成关闭） */
   let step = $state(0);
   /** 集中步结算结果，用于进入下一步后展示完成反馈；null 表示本会话尚未结算 */
   let lastResultKind = $state(
@@ -71,13 +71,7 @@
       key: "draw",
       title: "抽取 2 张牌",
       icon: "icon-[material-symbols--style-rounded]",
-      desc: "从牌库抽 2 张。牌库为空时，每抽 1 张改为承受 1 点焦躁伤害，可在「命」或「装」中扣减。",
-    },
-    {
-      key: "main",
-      title: "主要阶段行动结束",
-      icon: "icon-[material-symbols--swords-rounded]",
-      desc: "完成 1 次普通行动或贯穿行动后确认。确认后本回合开始流程全部结束，可切换回合给对手。",
+      desc: "从牌库抽 2 张。牌库为空时，每抽 1 张改为承受 1 点焦躁伤害，可在「命」或「装」中扣减。确认后回合开始流程即完成。",
     },
   ];
 
@@ -164,7 +158,7 @@
     data-flow-wizard
     data-step={step}
   >
-    <!-- 步骤进度：5 段圆点 -->
+    <!-- 步骤进度：4 段圆点 -->
     <div class="flex items-center justify-between gap-1" aria-hidden="true">
       {#each STEP_META as meta, i (meta.key)}
         <div class="flex flex-1 items-center gap-1 last:flex-none">
@@ -212,7 +206,7 @@
           </div>
           <div class="min-w-0">
             <div class="text-xs font-black uppercase tracking-wider text-primary/70 sm:text-sm">
-              第 {step + 1} / 5 步
+              第 {step + 1} / {STEP_META.length} 步
             </div>
             <h3 class="text-xl font-black leading-tight sm:text-2xl">{meta.title}</h3>
           </div>
@@ -351,24 +345,17 @@
               <Icon iconClass="icon-[material-symbols--arrow-forward-rounded] text-2xl sm:text-3xl"></Icon>
             </Button>
           {:else if step === 3}
-            <Button
-              color="primary"
-              size="lg"
-              className="flow-next-btn min-h-12 rounded-2xl text-base font-black sm:min-h-14 sm:text-xl"
-              onclick={goNext}
-            >
-              已抽 2 张牌，下一步
-              <Icon iconClass="icon-[material-symbols--arrow-forward-rounded] text-2xl sm:text-3xl"></Icon>
-            </Button>
-          {:else}
+            <!-- 末步：抽牌确认即完成整个回合开始流程并关闭 -->
             <Button
               color="success"
               size="lg"
-              className="min-h-12 rounded-2xl text-base font-black sm:min-h-14 sm:text-xl"
+              className="flow-finish-btn min-h-12 rounded-2xl text-base font-black sm:min-h-14 sm:text-xl"
               onclick={finish}
             >
-              <Icon iconClass="icon-[material-symbols--check-circle-rounded] text-2xl sm:text-3xl"></Icon>
-              完成回合开始流程
+              <Icon
+                iconClass="icon-[material-symbols--check-circle-rounded] text-2xl sm:text-3xl"
+              ></Icon>
+              已抽 2 张牌，完成回合开始流程
             </Button>
           {/if}
         </div>
@@ -383,7 +370,9 @@
       >
         取消（稍后可点「回合流程」重开）
       </button>
-      <span class="text-sm font-black text-primary sm:text-base">{step + 1} / 5</span>
+      <span class="text-sm font-black text-primary sm:text-base"
+        >{step + 1} / {STEP_META.length}</span
+      >
     </div>
   </div>
 </Model>
