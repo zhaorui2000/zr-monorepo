@@ -6,6 +6,9 @@
 //   node fenbi.js login                  首次扫码登录
 //   node fenbi.js latest [-o 文件]       导出最近一次含错题的练习
 //   node fenbi.js export [解析页URL] [-o 文件] 导出指定解析页的错题
+//
+// export / latest 每次都会在题目 txt 的同目录额外生成一份「题目名_解析.txt」，
+// 内容按相同题号顺序包含正确答案、我的答案、官方解析、考点与来源。
 // ---------------------------------------------------------------------------
 
 const fs = require('fs');
@@ -14,7 +17,7 @@ const { ROOT, ensureDir, launchLocalBrowser, waitForLogin, getCurrentUser } = re
 const { saveAuth, loadAuth, restoreAuth } = require('./lib/auth');
 const { parseExamUrl, fetchExercise, fetchExerciseHistory } = require('./lib/api');
 const { parseWrongQuestions } = require('./lib/parser');
-const { toPlainText, applyImageRefs } = require('./lib/format');
+const { toPlainText, toAnalysisText, applyImageRefs } = require('./lib/format');
 const { downloadQuestionImages, DESKTOP_IMG_ROOT } = require('./lib/images');
 
 const DEFAULT_EXAM_URL =
@@ -32,6 +35,16 @@ function sanitizeFilename(name) {
     .replace(/[\\/:*?"<>|\s]+/g, '_')
     .replace(/^_+|_+$/g, '')
     .slice(0, 80) || '错题';
+}
+
+// 解析文件固定放在题目文件同目录，在题目文件名后追加 _解析 后缀
+// 例：.../output/专项_2026-12-16.txt -> .../output/专项_2026-12-16_解析.txt
+function companionAnalysisPath(questionFile) {
+  const resolved = path.resolve(questionFile);
+  const dir = path.dirname(resolved);
+  const ext = path.extname(resolved) || '.txt';
+  const base = path.basename(resolved, ext);
+  return path.join(dir, `${base}_解析${ext}`);
 }
 
 async function cmdLogin() {
@@ -95,29 +108,48 @@ async function exportExercise(context, exam, { outPath, filename } = {}) {
   const hasImages = result.questions.some(
     (q) => (q.images && q.images.length) || (q.solutionImages && q.solutionImages.length)
   );
+  let solutionFilenamesByQuestion = [];
   if (hasImages) {
     const dl = await downloadQuestionImages(context, result.questions);
     imageDir = dl.dir;
     totalImages = dl.totalSaved;
     solutionImages = dl.solutionSaved;
-    result.questions = result.questions.map((q, i) => applyImageRefs(q, dl.filenames[i]));
+    solutionFilenamesByQuestion = dl.solutionFilenames || [];
+    result.questions = result.questions.map((q, i) =>
+      applyImageRefs(q, dl.filenames[i], solutionFilenamesByQuestion[i])
+    );
   }
 
+  const resolvedFile = path.resolve(file);
   const text = toPlainText(result.questions);
-  ensureDir(path.dirname(path.resolve(file)));
-  fs.writeFileSync(path.resolve(file), text ? text + '\n' : '', 'utf8');
+  ensureDir(path.dirname(resolvedFile));
+  fs.writeFileSync(resolvedFile, text ? text + '\n' : '', 'utf8');
+
+  // 解析作为独立新文件写到题目文件同目录，不改动题目文件内容
+  let analysisFile = null;
+  let analysisText = '';
+  if (result.questions.length) {
+    analysisFile = companionAnalysisPath(resolvedFile);
+    analysisText = toAnalysisText(result.questions);
+    fs.writeFileSync(analysisFile, analysisText ? analysisText + '\n' : '', 'utf8');
+  }
 
   log(`练习：${result.name}`);
   log(`题目总数：${result.total}，答错：${result.wrongCount}，未作答：${result.unansweredCount}`);
-  log(`已导出错题：${result.questions.length} 题 -> ${path.resolve(file)}`);
+  log(`已导出错题：${result.questions.length} 题 -> ${resolvedFile}`);
+  if (analysisFile) {
+    log(`已导出错题解析：${result.questions.length} 题 -> ${analysisFile}`);
+  }
   if (imageDir) {
     log(`已保存图片：${totalImages} 张（其中解析图片 ${solutionImages} 张，命名 q{题号}_sol_img{序号}）-> ${imageDir}`);
   } else {
     log(`本次错题及解析中没有图片（图片保存在：${DESKTOP_IMG_ROOT}）`);
   }
   if (result.questions.length) {
-    log('------ 预览 ------');
+    log('------ 题目预览 ------');
     log(text.slice(0, 500));
+    log('------ 解析预览 ------');
+    log(analysisText.slice(0, 600));
   }
 }
 
@@ -180,8 +212,10 @@ async function main() {
   if (!args.cmd || !['login', 'latest', 'export'].includes(args.cmd)) {
     log('用法：');
     log('  node fenbi.js login                首次登录（浏览器扫码）');
-    log('  node fenbi.js latest [-o 文件]     导出最近一次含错题的练习');
-    log('  node fenbi.js export [解析页URL] [-o 文件]  导出指定解析页的错题');
+    log('  node fenbi.js latest [-o 文件]     导出最近一次含错题的练习（同时生成 _解析.txt）');
+    log('  node fenbi.js export [解析页URL] [-o 文件]  导出指定解析页的错题（同时生成 _解析.txt）');
+    log('');
+    log('export/latest 会在题目文件同目录额外写入「题目名_解析.txt」，内含答案与官方解析。');
     return;
   }
   if (args.cmd === 'login') return cmdLogin();

@@ -57,6 +57,34 @@ function letter(index) {
   return String.fromCharCode(65 + index);
 }
 
+// 答案字段里的 choice 是 0 基选项索引：单选形如 "2"，多选可能是 "0,2" 或数组
+// 个别题型也可能直接给字母，原样兜底
+function choiceToLetters(choice, optionCount) {
+  if (choice == null) return '';
+  const tokens = Array.isArray(choice)
+    ? choice.map((c) => String(c))
+    : String(choice).split(/[,，\s]+/).filter(Boolean);
+  return tokens
+    .map((token) => {
+      if (/^[A-Za-z]$/.test(token)) return token.toUpperCase();
+      const n = Number(token);
+      if (Number.isInteger(n) && n >= 0 && optionCount > 0 && n < optionCount) return letter(n);
+      return token;
+    })
+    .join('、');
+}
+
+// 考点字段可能是字符串数组，也可能是 {name} 对象数组
+function normalizeKeypoints(keypoints) {
+  return (keypoints || [])
+    .map((k) => {
+      if (typeof k === 'string') return k.trim();
+      if (k && typeof k === 'object') return String(k.name || k.title || k.keypoint || '').trim();
+      return '';
+    })
+    .filter(Boolean);
+}
+
 // 提取 HTML 中的图片地址（按出现顺序），与 htmlToText 里的 [图片] 占位一一对应
 function extractImages(html) {
   const urls = [];
@@ -157,14 +185,23 @@ function parseWrongQuestions(solution, staticData) {
     images.push(...extractImages(item.content));
     for (const text of optionTexts) images.push(...extractImages(text));
 
-    // 解析里的图片（解析示意图、公式小图）单独收集，同题内相同地址只保留一份
-    const solutionImages = [...new Set(extractImages(item.solution))];
+    // 解析里的图片（解析示意图、公式小图）按出现顺序收集，
+    // 顺序必须与 solutionText 里的 [图片] 占位一一对应，因此不做去重
+    const solutionImages = extractImages(item.solution);
+
+    const correctChoice = item.correctAnswer ? item.correctAnswer.choice : null;
+    const userChoice = ua.answer ? ua.answer.choice : null;
 
     questions.push({
       stem: questionToText(item, materialMap, node.materialKeys),
       options,
       images,
       solutionImages,
+      correctAnswerText: choiceToLetters(correctChoice, options.length),
+      userAnswerText: choiceToLetters(userChoice, options.length),
+      solutionText: htmlToText(item.solution),
+      keypoints: normalizeKeypoints(item.keypoints),
+      source: item.source ? htmlToText(item.source) : '',
     });
   }
 

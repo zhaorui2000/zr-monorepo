@@ -1,0 +1,31 @@
+{
+	"name": "@zr/rete",
+	"private": true,
+	"version": "0.0.1",
+	"type": "module",
+	"scripts": {
+		"dev": "vite dev --host",
+		"build": "vite build",
+		"preview": "vite preview",
+		"check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
+		"check:watch": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch"
+	},
+	"dependencies": {
+		"rete": "^2.0.6",
+		"rete-area-3d-plugin": "^2.0.5",
+		"rete-area-plugin": "^2.3.2",
+		"rete-connection-plugin": "^2.0.5",
+		"rete-render-utils": "^2.0.3",
+		"rete-scopes-plugin": "^2.1.1",
+		"rete-svelte-plugin": "^2.1.2",
+		"sass": "^1.109.0",
+		"three": "^0.187.0"
+	},
+	"devDependencies": {
+		"@sveltejs/adapter-static": "^4.0.1",
+		"@sveltejs/kit": "^3.5.2",
+		"@types/three": "^0.187.0",
+		"svelte-check": "^4.7.9",
+		"typescript": "^7.0.2"
+	}
+}

@@ -3,9 +3,11 @@ packages:
   - "packages/*"
 
 allowBuilds:
+  "@parcel/watcher": true
   "@swc/core": true
   "@tailwindcss/oxide": true
   esbuild: true
+  rete: false
 
 minimumReleaseAgeExclude:
   - playwright-core@1.66.0

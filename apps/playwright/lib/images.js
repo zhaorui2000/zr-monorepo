@@ -76,13 +76,14 @@ async function fetchImage(context, src) {
 
 /**
  * 下载一组错题的图片（含解析图片）
- * @returns {{dir:string, filenames:Array<Array<string|null>>, totalSaved:number, solutionSaved:number}}
+ * @returns {{dir:string, filenames:Array<Array<string|null>>, solutionFilenames:Array<Array<string|null>>, totalSaved:number, solutionSaved:number}}
  */
 async function downloadQuestionImages(context, questions) {
   const dir = DESKTOP_IMG_ROOT;
   fs.mkdirSync(dir, { recursive: true });
 
   const allFilenames = [];
+  const allSolutionFilenames = [];
   let totalSaved = 0;
   let solutionSaved = 0;
 
@@ -101,19 +102,30 @@ async function downloadQuestionImages(context, questions) {
     }
     allFilenames.push(saved);
 
-    // 解析图片：q{题号}_sol_img{序号}，失败的序号留空不顺延，方便和解析里的出现顺序对应
+    // 解析图片：q{题号}_sol_img{序号}，按解析中的出现序号命名；
+    // 下载失败也在对应位置放 null，保证返回数组与 [图片] 占位顺序严格对齐
+    const solSaved = [];
     const solSrcs = (question && question.solutionImages) || [];
     for (let si = 0; si < solSrcs.length; si++) {
       const got = await fetchImage(context, solSrcs[si]);
-      if (!got) continue;
+      if (!got) { solSaved.push(null); continue; }
       const ext = extFrom(solSrcs[si], got.ct);
-      fs.writeFileSync(path.join(dir, `q${qi + 1}_sol_img${si + 1}.${ext}`), got.buf);
+      const filename = `q${qi + 1}_sol_img${si + 1}.${ext}`;
+      fs.writeFileSync(path.join(dir, filename), got.buf);
       totalSaved += 1;
       solutionSaved += 1;
+      solSaved.push(filename);
     }
+    allSolutionFilenames.push(solSaved);
   }
 
-  return { dir, filenames: allFilenames, totalSaved, solutionSaved };
+  return {
+    dir,
+    filenames: allFilenames,
+    solutionFilenames: allSolutionFilenames,
+    totalSaved,
+    solutionSaved,
+  };
 }
 
 module.exports = { downloadQuestionImages, DESKTOP_IMG_ROOT };
