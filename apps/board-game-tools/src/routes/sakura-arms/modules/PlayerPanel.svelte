@@ -32,7 +32,7 @@
   aria-label="玩家{seat + 1}面板"
 >
   <!-- 左（玩家自身视角）：气 / 集中力 / 命 / 装 四方格 -->
-  <div class="grid min-h-0 grid-cols-2 grid-rows-2 gap-1.5 sm:gap-2">
+  <div class="resource-grid grid min-h-0 grid-cols-2 grid-rows-2 gap-1.5 sm:gap-2">
     {#each PLAYER_RESOURCES as meta (meta.key)}
       <CounterCell
         label={meta.label}
@@ -50,7 +50,7 @@
   <!-- 中：玩家身份 + 五种基本动作。
        开始阶段的集中/畏缩结算不在此放重复大按钮：集中用左侧计数器步进，
        畏缩用右侧状态卡切换；第 3 回合起的规则化结算由回合流程向导承接。 -->
-  <div class="flex min-w-0 flex-col justify-center gap-1.5 sm:gap-2">
+  <div class="panel-middle flex min-w-0 flex-col justify-center gap-1.5 sm:gap-2">
     <div class="flex flex-wrap items-center justify-center gap-1.5">
       <span class="text-xl font-black tracking-wide sm:text-[1.7rem] sm:leading-tight"
         >玩家 {seat + 1}</span
@@ -69,3 +69,25 @@
   <!-- 右（玩家自身视角）：状态区，当前为畏缩，后续可扩展 -->
   <StatusBar {seat} />
 </section>
+
+<style>
+  /* 横屏矮视口（iPad 横屏 + Safari 工具栏，innerHeight ≤800）：
+     与 CounterCell 的紧凑档联动，压缩面板内边距/网格间距/身份标题，
+     保证上下两块面板的全部 ± 按钮都在视口内。 */
+  @media (orientation: landscape) and (max-height: 800px) {
+    .player-panel {
+      gap: 0.5rem;
+      padding: 0.5rem;
+      border-radius: 1.25rem;
+    }
+    .player-panel .resource-grid {
+      gap: 0.375rem;
+    }
+    .player-panel .panel-middle {
+      gap: 0.375rem;
+    }
+    .player-panel .panel-middle :global(.text-xl) {
+      font-size: 1.15rem;
+    }
+  }
+</style>

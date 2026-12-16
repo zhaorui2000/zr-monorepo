@@ -102,4 +102,14 @@
     -webkit-touch-callout: none;
     -webkit-tap-highlight-color: transparent;
   }
+
+  /* 横屏矮视口（iPad 横屏 + Safari 工具栏，innerHeight ≤800）：
+     压缩页面级间距，把纵向空间让给上下玩家面板的计数器，避免下排 ± 被裁切。
+     选择器带 scoped hash，特异性高于 Tailwind 的 sm:gap/p- 工具类。 */
+  @media (orientation: landscape) and (max-height: 800px) {
+    .sa-page {
+      gap: 0.375rem;
+      padding: 0.5rem;
+    }
+  }
 </style>

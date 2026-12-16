@@ -41,15 +41,19 @@
   }
 </script>
 
+<!-- svelte-ignore a11y_no_static_element_interactions -->
 <div
-  class="center-board flex flex-wrap items-stretch justify-center gap-2 rounded-3xl border border-base-300/60 bg-base-200/70 p-2 shadow-sm [&_button]:touch-manipulation [&_button]:select-none sm:flex-nowrap sm:gap-3 sm:p-3"
+  class="center-board flex flex-wrap items-stretch justify-center gap-2 rounded-3xl border border-base-300/60 bg-base-200/70 p-2 shadow-sm [&_button]:touch-manipulation [&_button]:select-none sm:gap-3 sm:p-3"
   class:is-facing-top={$game.activePlayer === 1}
   data-active-seat={$game.activePlayer}
+  oncontextmenu={(event) => event.preventDefault()}
 >
   {#if flow.open && flow.step === 1}
-    <!-- 付与结算步：中央整行替换为内联结算条（仍在旋转容器内，朝向自动跟随当前玩家） -->
+    <!-- 付与结算步：顶部插入精简内联条；下方「距 / 全局操作 / 虚」原数值行保持不变，
+         结算时可直接点原计数器（条在旋转容器内，朝向自动跟随当前玩家） -->
     <TokenSettlementBar />
-  {:else}
+  {/if}
+
   <!-- 共享：距 -->
   <div class="w-[46%] min-w-[150px] max-w-[230px] flex-1 sm:w-auto">
     {#each SHARED_RESOURCES.filter((r) => r.key === "distance") as meta (meta.key)}
@@ -182,7 +186,6 @@
       />
     {/each}
   </div>
-  {/if}
 </div>
 
 <ResetModal bind:open={resetOpen} />
@@ -204,6 +207,15 @@
   @media (prefers-reduced-motion: reduce) {
     .center-board {
       transition: none;
+    }
+  }
+
+  /* 横屏矮视口：压缩中央区内边距/间距，配合 CounterCell 紧凑档给上下面板让出高度 */
+  @media (orientation: landscape) and (max-height: 800px) {
+    .center-board {
+      gap: 0.375rem;
+      padding: 0.375rem;
+      border-radius: 1.25rem;
     }
   }
 </style>
