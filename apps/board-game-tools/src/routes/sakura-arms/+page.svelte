@@ -22,6 +22,17 @@
   let showWin = $state(false);
   let resetOpen = $state(false);
 
+  // 拖拽浮层文字的朝向跟随「被拖资源对应的角色」：
+  // 从上端玩家(p1)面板发起的拖拽随该面板旋转 180°；下端玩家(p0)始终正向；
+  // 中央共享资源（距/虚）随中央行朝向——当前行动玩家为 seat 1 时中央行整体翻转。
+  let ghostFlipped = $derived(
+    dragState.fromKey?.startsWith("p1.")
+      ? true
+      : dragState.fromKey?.startsWith("p0.")
+        ? false
+        : $game.activePlayer === 1,
+  );
+
   $effect(() => {
     if (winner !== null) showWin = true;
   });
@@ -63,26 +74,35 @@
     />
   {/if}
 
-  <!-- 拖拽资源时跟随指针的浮动幽灵（不拦截命中检测） -->
+  <!-- 拖拽资源时跟随指针的浮动幽灵（不拦截命中检测）。
+       外层 anchor 只负责指针定位与避让手指的偏移（翻转时偏移到手指另一侧），
+       内层 .drag-ghost 只负责视觉与 180° 旋转，职责拆分避免 transform 互相覆盖。 -->
   {#if dragState.active}
     <div
-      class="drag-ghost pointer-events-none fixed z-[80] -translate-x-1/2 -translate-y-[135%] rounded-2xl border-2 bg-base-100/95 px-4 py-2 text-center shadow-2xl {dragState.overKey &&
-      dragState.overValid
-        ? 'border-success'
-        : dragState.overKey
-          ? 'border-error'
-          : 'border-primary/60'}"
+      class="drag-ghost-anchor pointer-events-none fixed z-[80] -translate-x-1/2 {ghostFlipped
+        ? 'translate-y-[35%]'
+        : '-translate-y-[135%]'}"
       style="left: {dragState.x}px; top: {dragState.y}px;"
     >
-      <div class="whitespace-nowrap text-lg font-black leading-tight">
-        转移「{dragState.fromLabel}」
-      </div>
-      <div class="text-xs font-bold opacity-65">
-        {dragState.overKey
-          ? dragState.overValid
-            ? "松手放入目标格"
-            : "不能放到该区域（不可跨玩家或已到上限）"
-          : "拖到目标资源格后松手"}
+      <div
+        class="drag-ghost rounded-2xl border-2 bg-base-100/95 px-4 py-2 text-center shadow-2xl {ghostFlipped
+          ? 'drag-ghost--flipped'
+          : ''} {dragState.overKey && dragState.overValid
+          ? 'border-success'
+          : dragState.overKey
+            ? 'border-error'
+            : 'border-primary/60'}"
+      >
+        <div class="whitespace-nowrap text-lg font-black leading-tight">
+          转移「{dragState.fromLabel}」
+        </div>
+        <div class="text-xs font-bold opacity-65">
+          {dragState.overKey
+            ? dragState.overValid
+              ? "松手放入目标格"
+              : "不能放到该区域（不可跨玩家或已到上限）"
+            : "拖到目标资源格后松手"}
+        </div>
       </div>
     </div>
   {/if}
@@ -111,5 +131,11 @@
       gap: 0.375rem;
       padding: 0.5rem;
     }
+  }
+
+  /* 拖拽浮层面向上端玩家（seat 1）时整体旋转 180°；
+     定位/避让偏移在外层 .drag-ghost-anchor 上，旋转只作用于视觉卡片。 */
+  .drag-ghost--flipped {
+    transform: rotate(180deg);
   }
 </style>
