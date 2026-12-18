@@ -23,6 +23,33 @@ export function escapeReg(s) {
 }
 
 /**
+ * 判断字符是否属于旧规则覆盖的中文区间
+ * @param {string} char
+ */
+function isCjkChar(char) {
+  return /[\u4e00-\u9fa5]/.test(char);
+}
+
+/**
+ * 构造媒体文件名匹配正则。
+ * ASCII 文件名紧邻中文时，中文是自然边界（如“旋转q2_sol_img1.png，”）；
+ * 只有文件名自身以中文开头/结尾时，才把相邻中文视为潜在文件名的一部分，避免误伤。
+ * @param {string} name
+ * @param {boolean} global
+ */
+function buildMediaNameRegExp(name, global = false) {
+  const first = Array.from(name)[0] ?? "";
+  const last = Array.from(name).at(-1) ?? "";
+  const leftInvalid = isCjkChar(first) ? "\\w\\u4e00-\\u9fa5.\\-" : "\\w.\\-";
+  const rightInvalid = isCjkChar(last) ? "\\w\\u4e00-\\u9fa5.\\-" : "\\w.\\-";
+  const flags = global ? "g" : "";
+  return new RegExp(
+    `(^|[^${leftInvalid}])${escapeReg(name)}(?=$|[^${rightInvalid}])`,
+    flags,
+  );
+}
+
+/**
  * 把文本中出现的媒体文件名自动替换成 Anki 引用
  * @param {string} text
  * @param {readonly string[]} names 媒体库中的文件名列表
@@ -42,16 +69,12 @@ export function applyAutoMedia(text, names, usedSet) {
       usedSet.add(name);
       continue;
     }
-    // 文件名边界：前后不能紧邻文件名字符（避免 a.jpg 命中 bba.jpg）
-    const testRe = new RegExp(
-      `(^|[^\\w\\u4e00-\\u9fa5.\\-])${escapeReg(name)}(?=$|[^\\w\\u4e00-\\u9fa5.\\-])`,
+    // 文件名边界：前后不能紧邻 ASCII 文件名字符（避免 a.jpg 命中 bba.jpg）
+    if (!buildMediaNameRegExp(name).test(out)) continue;
+    out = out.replace(
+      buildMediaNameRegExp(name, true),
+      (m, p1) => p1 + mediaRef(name),
     );
-    if (!testRe.test(out)) continue;
-    const gRe = new RegExp(
-      `(^|[^\\w\\u4e00-\\u9fa5.\\-])${escapeReg(name)}(?=$|[^\\w\\u4e00-\\u9fa5.\\-])`,
-      "g",
-    );
-    out = out.replace(gRe, (m, p1) => p1 + mediaRef(name));
     usedSet.add(name);
   }
   return out;
